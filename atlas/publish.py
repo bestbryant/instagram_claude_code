@@ -90,6 +90,28 @@ class Publisher:
                 _set_hold(body)
             raise GraphError(f"{e.code} {body}") from None
 
+    def check_token(self, refresh=False):
+        """Who the token belongs to and, with refresh=True, extend it by about 60 days.
+
+        Long-lived Instagram Login tokens last about 60 days and must be refreshed while still valid (and at least
+        24 h old). Returns {"username", "id", "days_left", "same_token"} (the last two only when refreshed).
+        Never returns, prints or stores the token itself."""
+        me = self._call("GET", "me", fields="id,username")
+        out = {"username": me.get("username", ""), "id": me.get("id", "")}
+        if refresh:
+            if "graph.instagram.com" not in self.host:
+                raise GraphError("refresh_access_token is for Instagram Login tokens (graph.instagram.com) only")
+            url = f"https://{self.host}/refresh_access_token?" + urllib.parse.urlencode(
+                {"grant_type": "ig_refresh_token", "access_token": self.token})
+            try:
+                with urllib.request.urlopen(url, timeout=60) as r:
+                    data = json.loads(r.read())
+            except urllib.error.HTTPError as e:
+                raise GraphError(f"refresh failed: {e.code} {e.read().decode(errors='replace')[:200]}") from None
+            out["days_left"] = int(data.get("expires_in", 0)) // 86400
+            out["same_token"] = data.get("access_token") == self.token
+        return out
+
     def _wait(self, container, timeout=600):
         start = time.time()
         while True:

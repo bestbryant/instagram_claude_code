@@ -366,6 +366,28 @@ def queue_request(entry_id: str, by: str, now=None) -> str:
     return row["not_before"]
 
 
+TOKEN_STATUS = ROOT / "content" / "token_status.json"
+
+
+def cmd_token(a):
+    """Check the access token (and with --refresh extend it ~60 days); record when it expires, never the token."""
+    from datetime import datetime, timedelta, timezone
+    from .publish import Publisher
+    info = Publisher().check_token(refresh=a.refresh)
+    print(f"token OK for @{info['username']} ({info['id']})")
+    if a.refresh:
+        now = datetime.now(timezone.utc)
+        status = {"checked_at": now.isoformat(timespec="seconds"), "days_left": info["days_left"],
+                  "expires_on": (now + timedelta(days=info["days_left"])).date().isoformat(),
+                  "same_token": info["same_token"]}
+        TOKEN_STATUS.write_text(json.dumps(status, indent=1) + "\n")
+        print(f"refreshed: valid about {info['days_left']} more days (until about {status['expires_on']})"
+              + ("" if info["same_token"] else "; the refresh returned a NEW token, so the IG_ACCESS_TOKEN setting needs updating"))
+    elif TOKEN_STATUS.exists():
+        st = json.loads(TOKEN_STATUS.read_text())
+        print(f"last refresh {st['checked_at'][:10]}: valid until about {st['expires_on']}")
+
+
 def cmd_inbox(a):
     """Collect name requests from recent comments into content/requests.json."""
     from .publish import Publisher
@@ -936,6 +958,9 @@ def main(argv=None):
     s.add_argument("--since", default="", help="only rises after this ISO time, e.g. 2026-11-05")
     s.add_argument("--window", type=float, default=6, help="hours of reach gain that earn credit")
     s.set_defaults(fn=cmd_follows)
+    s = sub.add_parser("token", help="check the access token; --refresh extends it about 60 days and records the expiry")
+    s.add_argument("--refresh", action="store_true")
+    s.set_defaults(fn=cmd_token)
     s = sub.add_parser("inbox", help="collect name requests from recent comments (Graph API)")
     s.add_argument("--limit", type=int, default=10, help="how many recent posts to scan")
     s.add_argument("--chart", action="store_true", help="also render planets for new requests")

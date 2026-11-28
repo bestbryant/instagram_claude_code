@@ -2,6 +2,15 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-11-28 daily review (12:30 UTC): day eleven without the token; the next token must outlive Christmas
+- **Numbers:** none. There have been no API calls since 17 Nov 17:08 and no post since Lull (17 Nov 14:11, 262 h ago). With today's 14:00 slot, 22 slots are missed. `tools/shift_queue.py --auto` now gives a 10-day shift (the next row moves to 28 Nov 20:00). Crumb would land on 22 Dec, one day inside its 23 Dec date; from tomorrow the seasonal swap takes over.
+- **Red flag:** no post for 262 h. The fresh-session checks at 18:00, 00:00, 06:00 and 12:00 report `IG_ACCESS_TOKEN` not set. The owner hasn't written since 17 Nov.
+- **Finding:** the token has never been refreshed. No code calls `refresh_access_token`, and the session history has no refresh. Long-lived Instagram tokens last about 60 days (docs/PUBLISHING.md step 2). The account launched on 18 Oct, so the old token dates from about then and would expire around mid-December. If the owner restored that same token, posting would stop again just before the Christmas Reels.
+- **Change (code):** `python -m atlas token [--refresh]` checks whose token it is. With `--refresh` it extends the token about 60 days and writes the expiry date (never the token) to content/token_status.json. It also says if the refresh handed back a new token string, which would mean the setting needs updating. This was tested against a faked API: `/me`, then `refresh_access_token`, then the status file.
+- **Change (routine):** the new operator session runs it first, then every Monday. Ten days before the expiry date, the daily review asks the owner for a fresh token (docs/ROUTINE.md).
+- **Change (ask):** OWNER_TODO now asks for a **fresh** token rather than "the same one as before".
+- **How we'll know:** the first `token --refresh` records about 60 days left, and no expiry outage follows.
+
 ## 2026-11-27 daily review (12:30 UTC): day ten without the token; one ask a day, not one an hour
 - **Numbers:** none. There have been no API calls since 17 Nov 17:08 and no post since Lull (17 Nov 14:11, 238 h ago). With today's 14:00 slot, 20 slots are missed. `tools/shift_queue.py --auto` now gives a 9-day shift (the next row moves to 27 Nov 20:00), and no seasonal swap is needed yet (Crumb lands on 21 Dec, before its 23 Dec date).
 - **Red flag:** no post for 238 h. The fresh-session checks at 18:00, 00:00, 06:00 and 12:00 all report `IG_ACCESS_TOKEN` not set. The owner hasn't written since 17 Nov.

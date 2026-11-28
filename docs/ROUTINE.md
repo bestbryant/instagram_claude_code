@@ -30,6 +30,10 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
 1. **Setup.** `cd /home/user/instagram_claude_code && git pull -q origin claude/compassionate-noether-2ck4tj`.
    Then `export IG_USER_ID=${IG_USER_ID:-17841460503914473}`. If `IG_ACCESS_TOKEN` is empty, skip steps 4-6, say
    so in one line, and go on to step 7.
+   **Token life:** long-lived tokens last about 60 days. On Mondays, and at the handover, run
+   `python -m atlas token --refresh`. It checks the token, extends it about 60 days, and records the expiry date
+   (never the token) in content/token_status.json. If it fails, or says the refresh returned a new token, or fewer
+   than 10 days are left, ask the owner for a fresh token in the daily review.
 2. **API hold.** If `content/API_HOLD` exists and its `until` is in the future, make no API calls this run (skip
    steps 4-6). Once it has expired, delete it and try once.
 3. **Render and check.** `python3 tools/render_ids.py --list` lists every unposted Reel, held ones included, whose
@@ -125,8 +129,9 @@ it does these steps in order, so that only one session ever runs the routine:
    time so that this finishes before the next slot, or the shift has to move one more day.
 3. Create one new operator session in the same environment (create_session). That session can see
    `IG_ACCESS_TOKEN`. Its first message: "You run the hourly routine for @atlas.in.elsewhere. Read
-   docs/ROUTINE.md and the files it names, then do this hour's run now. The queue was already shifted for the
-   outage at <time> (commit <sha>), and <ids> were re-rendered and checked, so don't shift it again."
+   docs/ROUTINE.md and the files it names. First run `python -m atlas token --refresh`, which proves the token
+   works and starts its 60-day clock, then do this hour's run. The queue was already shifted for the outage at
+   <time> (commit <sha>), and <ids> were re-rendered and checked, so don't shift it again."
 4. Create a scheduled task that fires into that session (create_trigger with `persistent_session_id` set to it,
    cron `8 * * * *`). Its prompt: "Hourly run: pull, then follow docs/ROUTINE.md." One session, woken hourly,
    keeps its context between runs and costs far less than a new session every hour.
