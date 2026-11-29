@@ -2,6 +2,15 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-11-29 daily review (12:30 UTC): day twelve without the token; the Christmas swap no longer breaks a promise
+- **Numbers:** none. There have been no API calls since 17 Nov 17:08 and no post since Lull (17 Nov 14:11, 286 h ago). With today's 14:00 slot, 24 slots are missed. `--auto` gives an 11-day shift; Crumb lands on 23 Dec 14:00, its last allowed day, and from tomorrow the seasonal swap moves it.
+- **Red flag:** no post for 286 h. The fresh-session checks at 18:00, 00:00, 06:00 and 12:00 report `IG_ACCESS_TOKEN` not set. The owner hasn't written since 17 Nov.
+- **Test:** the outage grows a day at a time, so I dry-ran `tools/shift_queue.py --days N` for the shifts ahead (20, 25, 30, 32, 34, 35, 36).
+- **Finding (bug):** at 34 days, Noel's seasonal swap picked 018, a teased part one whose end card says "Part two, <day>". That would have moved 018 to 9 Jan, after its own part two, breaking the promise on screen. The swap excluded part twos (rows with `after`) but not the part ones they point to.
+- **Change (code):** the swap now skips both halves of a teased pair. Re-run: at 20, 25 and 30 days all three Christmas Reels swap into slots on 22-23 Dec. At 34 days Crumb warns: the last three slots before 23 Dec include a teased pair that keeps its dates. From 35 days on, warnings say what can't fit.
+- **The real limit:** if the token isn't back by about 18 Dec, at least one Christmas Reel misses its season.
+- **How we'll know:** the shift at the handover prints its seasonal swaps, none of them touches 018, 029, 042 or 046, and the Christmas Reels post by 23 Dec.
+
 ## 2026-11-28 daily review (12:30 UTC): day eleven without the token; the next token must outlive Christmas
 - **Numbers:** none. There have been no API calls since 17 Nov 17:08 and no post since Lull (17 Nov 14:11, 262 h ago). With today's 14:00 slot, 22 slots are missed. `tools/shift_queue.py --auto` now gives a 10-day shift (the next row moves to 28 Nov 20:00). Crumb would land on 22 Dec, one day inside its 23 Dec date; from tomorrow the seasonal swap takes over.
 - **Red flag:** no post for 262 h. The fresh-session checks at 18:00, 00:00, 06:00 and 12:00 report `IG_ACCESS_TOKEN` not set. The owner hasn't written since 17 Nov.

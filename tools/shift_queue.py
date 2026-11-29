@@ -73,8 +73,11 @@ def main():
 
     # a seasonal Reel (post_by, e.g. Christmas) that the shift pushed past its date swaps slots with the latest ordinary
     # floating Reel that still lands on or before that date, so every slot stays filled and nothing misses its season
+    # teased pairs never swap: a part one names its part two's weekday on screen, so it must stay just before it
+    part_ones = {tuple(r["after"]) for r in schedule if r.get("after")}
     moved = [r for r in schedule if r["kind"] == "reel" and (r["entry"], r["kind"]) not in done and r.get("not_before")
-             and not r.get("fixed_date") and not r.get("after") and r["entry"] in new_slot]
+             and not r.get("fixed_date") and not r.get("after") and (r["entry"], r["kind"]) not in part_ones
+             and r["entry"] in new_slot]
     for row in sorted((r for r in moved if r.get("post_by")), key=lambda r: r["post_by"]):
         if row["not_before"][:10] <= row["post_by"]:
             continue
