@@ -54,7 +54,7 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
 4. **Post.** The rate is two a day, at 14:00 and 20:00 UTC; each row's slot is its `not_before` in
    content/schedule.json. Commit and push first, because the video is served from the pushed commit. Then run:
    `python -m atlas next --asap --gap-hours 5 --max 1 --base-url https://raw.githubusercontent.com/bestbryant/instagram_claude_code/$(git rev-parse HEAD)/output`
-   - Only checked, released Reels post. Never post in bursts.
+   - Only checked, released Reels post. Never post in bursts. `next` prints nothing at all when no row is due yet.
    - **Outage (the queue is behind by more than a slot): never catch up.** First run
      `python3 tools/shift_queue.py --auto`; it moves every unposted row later by the fewest whole days. Read the
      dry run: it re-dates "Part two, <day>" teasers, moves their pointer comments' post times, and swaps a seasonal Reel back

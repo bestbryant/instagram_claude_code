@@ -2,6 +2,17 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-11-30 daily review (12:30 UTC): day thirteen without the token; the handover rehearsed
+- **Numbers:** none. There have been no API calls since 17 Nov 17:08 and no post since Lull (17 Nov 14:11, 310 h ago). With today's 14:00 slot, 26 slots are missed.
+- **Shift:** `--auto` now gives a 12-day shift, and the seasonal swap is active: Crumb takes 062's slot on 23 Dec 20:00 and 062 moves to 24 Dec 14:00.
+- **Red flag:** no post for 310 h. The fresh-session checks at 18:00, 00:00, 06:00 and 12:00 report `IG_ACCESS_TOKEN` not set.
+- **Change (rehearsal):** I ran the first half of the handover on a throwaway git worktree and deleted it afterwards.
+  - `tools/shift_queue.py --auto --apply` wrote the 12-day shift and the Crumb swap.
+  - `tools/render_ids.py --list` then named exactly two Reels to re-render, the teased part ones 018 (Brumm) and 046 (Yonder), whose weekdays changed.
+  - `python -m atlas next --dry-run` ran cleanly and printed nothing, because nothing was due yet. That silence is worth knowing, so docs/ROUTINE.md step 4 now says it.
+  - So once the token is back, the real cost is two renders (about 10 minutes in parallel) and a check; posting can start within about 20 minutes.
+- **How we'll know:** the real handover takes under an hour from the owner's message to the first post.
+
 ## 2026-11-29 daily review (12:30 UTC): day twelve without the token; the Christmas swap no longer breaks a promise
 - **Numbers:** none. There have been no API calls since 17 Nov 17:08 and no post since Lull (17 Nov 14:11, 286 h ago). With today's 14:00 slot, 24 slots are missed. `--auto` gives an 11-day shift; Crumb lands on 23 Dec 14:00, its last allowed day, and from tomorrow the seasonal swap moves it.
 - **Red flag:** no post for 286 h. The fresh-session checks at 18:00, 00:00, 06:00 and 12:00 report `IG_ACCESS_TOKEN` not set. The owner hasn't written since 17 Nov.
