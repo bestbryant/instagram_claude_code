@@ -2,6 +2,19 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-01 daily review (12:30 UTC): day fourteen without the token; "Part two is up" now waits for part two
+- **Numbers:** none. There have been no API calls since 17 Nov 17:08 and no post since Lull (17 Nov 14:11, 334 h ago). With today's 14:00 slot, 28 slots are missed.
+- **Shift:** `--auto` now gives a 13-day shift. The next row, 076, moves to 1 Dec 20:00. The seasonal swap is Crumb (102) into 055's slot on 23 Dec 20:00. The re-renders are still only 018 (Brumm, "Part two, Thursday") and 046 (Yonder, "Part two, Tuesday").
+- **Red flag:** no post for 334 h. The fresh-session checks at 18:00, 00:00, 06:00 and 12:00 report `IG_ACCESS_TOKEN` not set.
+- **Finding (bug):** I traced what the first `next` run after the handover does with the four queued pointer comments ("Part two is up: ... No. 029b").
+  - `post_due_comments` posts a comment once its `post_at` has passed and the post it belongs on is live.
+  - It waits for the part two only if the comment has `after`, and none of the four had it.
+  - A dry run right now would post two of them, on 029 and 042, both live since October, at once. Their part twos, 029b and 042b, have not posted.
+  - The shift at the handover moves `post_at` first, so the planned order avoids this. But any time a part two misses its slot, the comment still goes out an hour later and points part one's viewers at a Reel that isn't there. That includes a container ERROR (Milo's first container failed on 5 Nov), a block error that stops posting, or a run that posts before the shift.
+- **Change (content):** each pending pointer comment now has `after` set to its part two (029b, 042b, 018b, 046b). The same dry run now posts nothing.
+- **Change (test):** a new smoke test, `test_pointer_comments_wait`, fails on any unposted "Part two is up" comment without `after` naming a queued Reel. It failed on the old file and passes on the new one. All smoke tests pass. docs/ROUTINE.md step 4 says it too.
+- **How we'll know:** each "Part two is up" comment posts in the first run after its part two is live, never before.
+
 ## 2026-11-30 daily review (12:30 UTC): day thirteen without the token; the handover rehearsed
 - **Numbers:** none. There have been no API calls since 17 Nov 17:08 and no post since Lull (17 Nov 14:11, 310 h ago). With today's 14:00 slot, 26 slots are missed.
 - **Shift:** `--auto` now gives a 12-day shift, and the seasonal swap is active: Crumb takes 062's slot on 23 Dec 20:00 and 062 moves to 24 Dec 14:00.

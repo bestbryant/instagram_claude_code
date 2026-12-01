@@ -73,7 +73,19 @@ def test_request_names():
         assert request_name(comment) == want, (comment, request_name(comment))
 
 
+def test_pointer_comments_wait():
+    """A 'Part two is up' comment must wait for its part two (`after`): if the part two misses its slot (a failed
+    container, a block, an outage), the comment would otherwise tell part one's viewers about a Reel that isn't up."""
+    comments = json.loads((ROOT / "content" / "comments.json").read_text())
+    queued = {r["entry"] for r in json.loads((ROOT / "content" / "schedule.json").read_text())}
+    for c in comments:
+        if c.get("posted") or not c.get("text", "").startswith("Part two is up"):
+            continue
+        assert c.get("after") in queued, (c["on"], c.get("after"))
+
+
 if __name__ == "__main__":
+    test_pointer_comments_wait()
     test_voice_lint()
     test_request_names()
     test_same_name_same_planet()

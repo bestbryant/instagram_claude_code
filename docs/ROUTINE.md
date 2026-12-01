@@ -65,7 +65,8 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    - A dated promise ("Part two, <day>") must be kept. If part two isn't rendered and checked 6 h before its
      slot, post a dated correction comment on part one.
    - Scheduled comments in content/comments.json post when due. When the output says "PIN THIS", tell the
-     owner, because the API can't pin.
+     owner, because the API can't pin. A "Part two is up" comment must carry `"after": "<part two id>"`, so it
+     waits until its part two is live (tests/test_smoke.py checks this; DIAGNOSIS 1 Dec).
 5. **Comments and requests.** `python -m atlas inbox` collects name requests from comments into
    content/requests.json and lists them.
    - To reply on our own post, use
