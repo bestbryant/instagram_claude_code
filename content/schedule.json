@@ -169,7 +169,8 @@
   "entry": "034",
   "kind": "reel",
   "note": "short cut, checked; moved to the end on 2 Nov for 019b; moved later on 21 Nov for batch 8",
-  "not_before": "2026-12-14T20:00:00Z"
+  "not_before": "2026-12-14T20:00:00Z",
+  "post_by": "2026-12-23"
  },
  {
   "day": 8,
@@ -405,7 +406,8 @@
   "entry": "045",
   "kind": "reel",
   "not_before": "2026-12-02T20:00:00Z",
-  "note": "short cut, checked; moved later on 21 Nov for batch 8"
+  "note": "short cut, checked; moved later on 21 Nov for batch 8",
+  "post_by": "2026-12-23"
  },
  {
   "day": 8,

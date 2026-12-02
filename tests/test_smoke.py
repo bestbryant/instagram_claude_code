@@ -84,7 +84,27 @@ def test_pointer_comments_wait():
         assert c.get("after") in queued, (c["on"], c.get("after"))
 
 
+def test_christmas_reels_have_post_by():
+    """A queued Reel whose hook is about Christmas must carry post_by, so an outage shift swaps it back before the
+    day instead of posting it after (DIAGNOSIS 2 Dec: Lode, 'for people who go home for Christmas', had drifted to 28 Dec)."""
+    import re
+    entries = {}
+    for f in ["launch.json", "names.json", "sequels.json", "charted.json"]:
+        path = ROOT / "content" / f
+        if path.exists():
+            entries.update({e["id"]: e for e in json.loads(path.read_text())})
+    posted = {(x["entry"], x["kind"]) for x in json.loads((ROOT / "content" / "published.json").read_text())}
+    festive = re.compile(r"\b(Christmas|Xmas|Santa)\b", re.I)
+    for r in json.loads((ROOT / "content" / "schedule.json").read_text()):
+        e = entries.get(r["entry"])
+        if r["kind"] != "reel" or (r["entry"], r["kind"]) in posted or not e:
+            continue
+        if festive.search(e.get("hook", "")):
+            assert r.get("post_by"), (r["entry"], e["hook"])
+
+
 if __name__ == "__main__":
+    test_christmas_reels_have_post_by()
     test_pointer_comments_wait()
     test_voice_lint()
     test_request_names()

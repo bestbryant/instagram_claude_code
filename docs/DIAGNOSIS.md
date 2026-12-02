@@ -2,6 +2,21 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-02 daily review (12:30 UTC): day fifteen without the token; two more Christmas Reels protected
+- **Numbers:** none. There have been no API calls since 17 Nov 17:08 and no post since Lull (17 Nov 14:11, 358 h ago). With today's 14:00 slot, 30 slots are missed.
+- **Shift:** `--auto` now gives a 14-day shift. That is two whole weeks, so every teaser's weekday is unchanged, and a shift applied today would need no re-renders at all. From tomorrow, 018 and 046 need re-rendering again.
+- **Red flag:** no post for 358 h. The fresh-session checks at 18:00, 00:00, 06:00 and 12:00 report `IG_ACCESS_TOKEN` not set. The container also restarted at 22:08 on 1 Dec. Nothing was lost: the repo was at a18ec6b, and the narrator and transcriber were still installed.
+- **Finding:** I scanned every queued Reel for real calendar words (months, Christmas, New Year) against the date it would now post.
+  - Only Noel, June and Crumb carried `post_by`. Two more are about Christmas in the hook itself, and neither had a deadline:
+    - Lode (034), "A planet for people who go home for Christmas.", would now post on 28 Dec.
+    - Eve (045), "A planet for every last-minute Christmas shopper.", lands on 16 Dec today and would pass Christmas after about 8 more days of outage.
+  - The other hits only mention the season in passing (Bunk's Christmas visit is in the past tense, Ajar's mid-December card, Will's New Year's Eve), so they can post on any date.
+- **Change (content):** Lode and Eve now have `post_by: 2026-12-23`, like the other three.
+  - Dry runs at 14 to 28 days show the swap holding: at today's 14 days, Lode takes 058's slot on 23 Dec 20:00 and Crumb takes 099's on 23 Dec 14:00.
+  - All five Christmas Reels post by 23 Dec up to at least a 28-day shift, which is a token back by about 16 Dec, and every slot stays filled.
+- **Change (test):** a new smoke test, `test_christmas_reels_have_post_by`, fails on any queued Reel whose hook says Christmas, Xmas or Santa and has no `post_by`. It failed on Lode before the fix and passes now. All smoke tests pass.
+- **How we'll know:** Lode and Eve post before 25 Dec, and the next batch's festive Reels can't be queued without a deadline.
+
 ## 2026-12-01 daily review (12:30 UTC): day fourteen without the token; "Part two is up" now waits for part two
 - **Numbers:** none. There have been no API calls since 17 Nov 17:08 and no post since Lull (17 Nov 14:11, 334 h ago). With today's 14:00 slot, 28 slots are missed.
 - **Shift:** `--auto` now gives a 13-day shift. The next row, 076, moves to 1 Dec 20:00. The seasonal swap is Crumb (102) into 055's slot on 23 Dec 20:00. The re-renders are still only 018 (Brumm, "Part two, Thursday") and 046 (Yonder, "Part two, Tuesday").
