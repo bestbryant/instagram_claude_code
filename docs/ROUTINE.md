@@ -14,9 +14,15 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
 ## Hard rules (never break these)
 - Post only through the official Graph API (`python -m atlas ...`). No scripted logins, no browser automation.
   Never log a password. Never use the app secret.
-- The token lives only in the environment variable `IG_ACCESS_TOKEN`, which the owner sets in the cloud
-  environment's settings. Never print it, write it to a file in the repo, commit it, or ask the owner to paste
-  it (or any key or password) into the chat. When reporting on it, say only "set" or "not set" and its length.
+- The token lives in one of two places, both set by the owner, never by the bot:
+  - (preferred) a **network secret** for `graph.instagram.com`, saved through the secure credential form
+    (request_credential). The session's proxy adds it to each request as `Authorization: Bearer ...`, so no code
+    ever sees it. `content/auth_mode.json` (`{"mode": "proxy", "host": "graph.instagram.com"}`) switches the
+    code to this mode; write it only once get_environment lists the secret and `python -m atlas token` passes.
+  - or the environment variable `IG_ACCESS_TOKEN`, which the owner sets in the cloud environment's settings. It
+    wins over the network secret when both exist.
+  Never print it, write it to a file in the repo, commit it, or ask the owner to paste it (or any key or
+  password) into the chat. When reporting on it, say only "set" or "not set" and its length.
 - No automated engagement with other accounts: no likes, follows or comments on anyone else's posts. Comment
   only on our own posts.
 - Requests marked `needs_owner` are never posted automatically.
@@ -28,12 +34,17 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
 
 ## Every hour
 1. **Setup.** `cd /home/user/instagram_claude_code && git pull -q origin claude/compassionate-noether-2ck4tj`.
-   Then `export IG_USER_ID=${IG_USER_ID:-17841460503914473}`. If `IG_ACCESS_TOKEN` is empty, skip steps 4-6, say
-   so in one line, and go on to step 7.
+   Then `export IG_USER_ID=${IG_USER_ID:-17841460503914473}`. If `IG_ACCESS_TOKEN` is empty and
+   content/auth_mode.json doesn't exist, skip steps 4-6, say so in one line, and go on to step 7. While the token
+   is missing, check for it with get_environment (claude-code-remote; free, no approval): its `network_secrets`
+   list hosts and its `environment_variable_names` list names, never values. That replaces the fresh-session
+   probes, which cost about 0.17 USD each (DIAGNOSIS 2 Dec 23:15).
    **Token life:** long-lived tokens last about 60 days. On Mondays, and at the handover, run
    `python -m atlas token --refresh`. It checks the token, extends it about 60 days, and records the expiry date
    (never the token) in content/token_status.json. If it fails, or says the refresh returned a new token, or fewer
-   than 10 days are left, ask the owner for a fresh token in the daily review.
+   than 10 days are left, ask the owner for a fresh token in the daily review. With a network secret the code
+   can't see whether a refresh changed the token. If calls start failing with code 190, ask for a fresh one by
+   calling request_credential for `graph.instagram.com` (a secure form; the value never reaches the chat).
 2. **API hold.** If `content/API_HOLD` exists and its `until` is in the future, make no API calls this run (skip
    steps 4-6). Once it has expired, delete it and try once.
 3. **Render and check.** `python3 tools/render_ids.py --list` lists every unposted Reel, held ones included, whose
@@ -119,15 +130,25 @@ multi-agent workflow only for work that changes what posts (a new batch, a decis
 the task.
 
 ## Handover: when the token comes back
-Environment settings reach only sessions created after the setting is saved. The session that has run the
-routine since October is woken by its scheduled task, so it can't see a token added later. That session checks
-for the token from a brand-new session every 6 hours, or at once if the owner writes. When it finds the token,
-it does these steps in order, so that only one session ever runs the routine:
-1. Disable the old hourly task (trig_01EWxa1i8G49fZoBaeGVPSiz) with update_trigger enabled=false, and stop the
-   6-hourly token checks.
+**As a network secret (the expected way, since 2 Dec).** The proxy adds a secret to this session's requests
+within seconds, so no new session is needed: the session already running the routine keeps it.
+1. Confirm get_environment lists a network secret for `graph.instagram.com`. Write content/auth_mode.json
+   (`{"mode": "proxy", "host": "graph.instagram.com"}`), then run `python -m atlas token --refresh`. If it
+   fails with code 190 straight away, the proxy may not have picked the secret up yet: wait a minute, delete
+   content/API_HOLD, and retry once. If it still fails, delete auth_mode.json and tell the owner what the error
+   said (never the token).
 2. Run `python3 tools/shift_queue.py --auto`, read the dry run, then run it again with `--apply`. Re-render and
    check the teasers it names (`tools/render_ids.py`, then `tools/qa_reel.py`), then commit and push. Choose the
    time so that this finishes before the next slot, or the shift has to move one more day.
+3. Change the hourly task's stored prompt (update_trigger on trig_01EWxa1i8G49fZoBaeGVPSiz) to "Hourly run:
+   pull, then follow docs/ROUTINE.md." Its old wording names a scratch folder that no longer exists.
+4. Remove the Urgent item from docs/OWNER_TODO.md, log the handover in DIAGNOSIS, and tell the owner in one line.
+
+**As an environment variable.** Environment settings reach only sessions created after the setting is saved,
+and the session that has run the routine since October is woken by its scheduled task, so it can't see a
+variable added later. Then do these steps in order, so that only one session ever runs the routine:
+1. Disable the old hourly task (trig_01EWxa1i8G49fZoBaeGVPSiz) with update_trigger enabled=false.
+2. Shift and re-render as in step 2 above, then commit and push.
 3. Create one new operator session in the same environment (create_session). That session can see
    `IG_ACCESS_TOKEN`. Its first message: "You run the hourly routine for @atlas.in.elsewhere. Read
    docs/ROUTINE.md and the files it names. First run `python -m atlas token --refresh`, which proves the token

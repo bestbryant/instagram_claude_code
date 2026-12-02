@@ -8,6 +8,9 @@ Environment:
   IG_USER_ID       the Instagram professional account id
   IG_ACCESS_TOKEN  long-lived token with instagram_business_content_publish
                    (or instagram_content_publish via Facebook Login)
+                   Or, instead: the token saved as a network secret for the Graph host (the session's
+                   proxy adds it as "Authorization: Bearer ..."), with content/auth_mode.json saying
+                   {"mode": "proxy", "host": "<the Graph host>"}. The code then never holds the token.
   IG_GRAPH_HOST    graph.instagram.com (Instagram Login, default) or
                    graph.facebook.com (Facebook Login)
   IG_API_VERSION   default v23.0
@@ -28,6 +31,19 @@ class GraphError(RuntimeError):
 
 
 HOLD = Path(__file__).resolve().parent.parent / "content" / "API_HOLD"
+AUTH_MODE = Path(__file__).resolve().parent.parent / "content" / "auth_mode.json"
+# a placeholder in the header the proxy fills: it replaces this with the saved network secret
+PROXY_AUTH = "Bearer set-by-proxy"
+
+
+def proxy_host():
+    """The Graph host whose token is a network secret added by the session's proxy, or "" (content/auth_mode.json,
+    written once get_environment lists the secret and `python -m atlas token` passed with it)."""
+    try:
+        mode = json.loads(AUTH_MODE.read_text())
+    except (OSError, ValueError):
+        return ""
+    return mode.get("host", "") if mode.get("mode") == "proxy" else ""
 HOLD_HOURS = 3
 
 
@@ -54,8 +70,11 @@ class Publisher:
         self.host = host or os.environ.get("IG_GRAPH_HOST", "graph.instagram.com")
         self.version = version or os.environ.get("IG_API_VERSION", "v23.0")
         self.dry_run = dry_run
-        if not dry_run and not (self.user_id and self.token):
-            raise GraphError("Set IG_USER_ID and IG_ACCESS_TOKEN (see docs/PUBLISHING.md).")
+        # with no token in the environment, use the network secret if one was confirmed for this very host
+        self.proxy = not self.token and proxy_host() == self.host
+        if not dry_run and not (self.user_id and (self.token or self.proxy)):
+            raise GraphError("Set IG_USER_ID and IG_ACCESS_TOKEN, or save the token as a network secret "
+                             "(see docs/PUBLISHING.md).")
         if dry_run and not self.user_id:
             self.user_id = "<IG_USER_ID>"
         self._fake = 0
@@ -69,12 +88,12 @@ class Publisher:
             print(f"[dry-run] {method} {url} {json.dumps(shown, ensure_ascii=False)}")
             self._fake += 1
             return {"id": f"dry{self._fake}", "status_code": "FINISHED"}
-        params["access_token"] = self.token
+        headers = self._auth(params)
         data = urllib.parse.urlencode(params).encode()
         if method == "GET":
-            req = urllib.request.Request(url + "?" + data.decode())
+            req = urllib.request.Request(url + "?" + data.decode(), headers=headers)
         else:
-            req = urllib.request.Request(url, data=data, method=method)
+            req = urllib.request.Request(url, data=data, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read())
@@ -90,6 +109,14 @@ class Publisher:
                 _set_hold(body)
             raise GraphError(f"{e.code} {body}") from None
 
+    def _auth(self, params):
+        """Add the token to a request: the access_token parameter, or in proxy mode the header the proxy fills
+        (a dummy access_token parameter would override the header, so none is sent)."""
+        if self.proxy:
+            return {"Authorization": PROXY_AUTH}
+        params["access_token"] = self.token
+        return {}
+
     def check_token(self, refresh=False):
         """Who the token belongs to and, with refresh=True, extend it by about 60 days.
 
@@ -101,15 +128,18 @@ class Publisher:
         if refresh:
             if "graph.instagram.com" not in self.host:
                 raise GraphError("refresh_access_token is for Instagram Login tokens (graph.instagram.com) only")
-            url = f"https://{self.host}/refresh_access_token?" + urllib.parse.urlencode(
-                {"grant_type": "ig_refresh_token", "access_token": self.token})
+            q = {"grant_type": "ig_refresh_token"}
+            headers = self._auth(q)
+            url = f"https://{self.host}/refresh_access_token?" + urllib.parse.urlencode(q)
             try:
-                with urllib.request.urlopen(url, timeout=60) as r:
+                with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as r:
                     data = json.loads(r.read())
             except urllib.error.HTTPError as e:
                 raise GraphError(f"refresh failed: {e.code} {e.read().decode(errors='replace')[:200]}") from None
             out["days_left"] = int(data.get("expires_in", 0)) // 86400
-            out["same_token"] = data.get("access_token") == self.token
+            # in proxy mode the code never sees the saved token, so it can't tell whether the refresh changed it
+            out["same_token"] = None if self.proxy else data.get("access_token") == self.token
+            data.clear()
         return out
 
     def _wait(self, container, timeout=600):
@@ -167,6 +197,9 @@ class Publisher:
 
     def reel_file(self, path, caption, cover_url=None):
         """Upload a local video straight to Meta (resumable upload), no public URL needed."""
+        if self.proxy:
+            raise GraphError("reel_file needs IG_ACCESS_TOKEN: the network secret is sent only to the Graph host, "
+                             "not to rupload.facebook.com; post by video_url instead")
         params = dict(media_type="REELS", upload_type="resumable", caption=caption, share_to_feed="true")
         if cover_url:
             params["cover_url"] = cover_url

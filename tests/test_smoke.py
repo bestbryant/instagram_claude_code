@@ -103,7 +103,65 @@ def test_christmas_reels_have_post_by():
             assert r.get("post_by"), (r["entry"], e["hook"])
 
 
+def test_proxy_auth_never_sends_a_token():
+    """Proxy mode (the token is a network secret the session's proxy adds): requests carry the placeholder header and
+    no access_token parameter, since a parameter would override the header. A token in the environment wins."""
+    import io
+    import os
+    import tempfile
+    import urllib.request
+    from atlas import publish
+    seen = []
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=None):
+        seen.append(req)
+        body = b'{"access_token": "returned", "expires_in": 5184000}' if "refresh_access_token" in req.full_url \
+            else b'{"id": "1", "username": "atlas.in.elsewhere"}'
+        return Resp(body)
+
+    saved = (publish.AUTH_MODE, publish.HOLD, urllib.request.urlopen, os.environ.pop("IG_ACCESS_TOKEN", None))
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            publish.AUTH_MODE, publish.HOLD = Path(d) / "auth_mode.json", Path(d) / "API_HOLD"
+            urllib.request.urlopen = fake_urlopen
+            try:
+                publish.Publisher(user_id="1", host="graph.instagram.com")
+                raise AssertionError("no token and no auth_mode.json must refuse")
+            except publish.GraphError:
+                pass
+            publish.AUTH_MODE.write_text('{"mode": "proxy", "host": "graph.facebook.com"}')
+            try:
+                publish.Publisher(user_id="1", host="graph.instagram.com")
+                raise AssertionError("a secret for another host must not count")
+            except publish.GraphError:
+                pass
+            publish.AUTH_MODE.write_text('{"mode": "proxy", "host": "graph.instagram.com"}')
+            p = publish.Publisher(user_id="1", host="graph.instagram.com")
+            info = p.check_token(refresh=True)
+            p.comment("123", "hello")
+            assert info["same_token"] is None and info["days_left"] == 60, info
+            for req in seen:
+                body = (req.data or b"").decode()
+                assert "access_token=" not in req.full_url + body, req.full_url
+                assert req.get_header("Authorization") == publish.PROXY_AUTH, req.full_url
+            seen.clear()
+            publish.Publisher(user_id="1", host="graph.instagram.com", token="tok").comment("123", "hello")
+            assert "access_token=tok" in seen[0].data.decode() and not seen[0].get_header("Authorization")
+        finally:
+            publish.AUTH_MODE, publish.HOLD, urllib.request.urlopen = saved[:3]
+            if saved[3] is not None:
+                os.environ["IG_ACCESS_TOKEN"] = saved[3]
+
+
 if __name__ == "__main__":
+    test_proxy_auth_never_sends_a_token()
     test_christmas_reels_have_post_by()
     test_pointer_comments_wait()
     test_voice_lint()

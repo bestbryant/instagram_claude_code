@@ -2,6 +2,22 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-02 23:15 UTC: a second way in for the token, tested on the live API
+- **What changed:** the session gained two environment tools. get_environment (free, no approval) shows this environment's variable names and saved network secrets, never values. request_credential shows the owner a secure form, whose secret the network proxy adds to requests to one host, in this session within seconds.
+- **Now:** no variables at all (`environment_variable_names: null`) and no network secrets. So the token is definitely still missing. The environment is the personal one named for this repo, not the Default.
+- **Hypothesis:** the token can be a network secret for graph.instagram.com instead of `IG_ACCESS_TOKEN`. That works only if the Graph API reads `Authorization: Bearer` (until now the code sent `access_token` as a parameter).
+- **Evidence:** I made calls with no token at all and with a dummy Bearer token. With no token, the API answers "Invalid OAuth 2.0 Access Token" (IGApiException). With the dummy Bearer header it answers "Invalid OAuth access token - Cannot parse access token". So it reads the header, on `/me`, `/refresh_access_token` and `POST /{ig-user}/media`. Python's urllib reaches it through the proxy the same way.
+- **Change:**
+  - atlas/publish.py gained a proxy mode, on when `IG_ACCESS_TOKEN` is empty and content/auth_mode.json names the same host. It sends a placeholder header, which the proxy replaces, and no `access_token` parameter, since a parameter would override the header.
+  - A refresh in this mode records `same_token: null`, because the code can't see the saved token.
+  - `reel_file` refuses in this mode: the secret only goes to the Graph host.
+  - tests/test_smoke.py checks with a mocked network that no request carries `access_token=` in this mode, that it needs auth_mode.json for this exact host, and that an environment token still wins.
+- **Why it matters:**
+  - A secret works in the running session, so the handover no longer needs a new session and a new scheduled task.
+  - It replaces the fresh-session probes (about 0.17 USD each) with a free get_environment check.
+  - For the owner, it's one form instead of finding the environment settings. 15 daily asks for the environment-variable route have had no answer.
+- **How we'll know:** the owner saves the secret, get_environment lists it, and `python -m atlas token --refresh` prints "token OK". ROUTINE.md "Handover" has the steps.
+
 ## 2026-12-02 daily review (12:30 UTC): day fifteen without the token; two more Christmas Reels protected
 - **Numbers:** none. There have been no API calls since 17 Nov 17:08 and no post since Lull (17 Nov 14:11, 358 h ago). With today's 14:00 slot, 30 slots are missed.
 - **Shift:** `--auto` now gives a 14-day shift. That is two whole weeks, so every teaser's weekday is unchanged, and a shift applied today would need no re-renders at all. From tomorrow, 018 and 046 need re-rendering again.

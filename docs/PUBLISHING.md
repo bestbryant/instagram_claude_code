@@ -65,6 +65,8 @@ python -m atlas publish output/requests/biscuit --kind reel --base-url $BASE
 
 If you used **Facebook Login** for the token instead (an Instagram account linked to a Facebook Page), also set `IG_GRAPH_HOST=graph.facebook.com`.
 
+**In a Claude Code cloud session**, the token can instead be a *network secret* for the Graph host (Authorization: Bearer). The session's proxy adds it to every request to that host, so the code never holds it. Leave `IG_ACCESS_TOKEN` unset and commit `content/auth_mode.json` with `{"mode": "proxy", "host": "graph.instagram.com"}`. The publisher then sends a placeholder header, which the proxy replaces, and no `access_token` parameter. `reel_file` (direct upload to rupload.facebook.com) needs the environment variable; posting by URL doesn't.
+
 ### 5. Collect name requests from comments
 ```bash
 python -m atlas inbox            # scans your 10 most recent posts, queues requests in content/requests.json

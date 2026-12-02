@@ -381,8 +381,14 @@ def cmd_token(a):
                   "expires_on": (now + timedelta(days=info["days_left"])).date().isoformat(),
                   "same_token": info["same_token"]}
         TOKEN_STATUS.write_text(json.dumps(status, indent=1) + "\n")
-        print(f"refreshed: valid about {info['days_left']} more days (until about {status['expires_on']})"
-              + ("" if info["same_token"] else "; the refresh returned a NEW token, so the IG_ACCESS_TOKEN setting needs updating"))
+        if info["same_token"] is None:
+            note = ("; the token is a network secret, so whether the refresh changed it can't be seen: if calls start "
+                    "failing with code 190, ask the owner to save a fresh one in the credential form")
+        elif not info["same_token"]:
+            note = "; the refresh returned a NEW token, so the IG_ACCESS_TOKEN setting needs updating"
+        else:
+            note = ""
+        print(f"refreshed: valid about {info['days_left']} more days (until about {status['expires_on']})" + note)
     elif TOKEN_STATUS.exists():
         st = json.loads(TOKEN_STATUS.read_text())
         print(f"last refresh {st['checked_at'][:10]}: valid until about {st['expires_on']}")
