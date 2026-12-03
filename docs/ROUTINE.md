@@ -38,7 +38,10 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    content/auth_mode.json doesn't exist, skip steps 4-6, say so in one line, and go on to step 7. While the token
    is missing, check for it with get_environment (claude-code-remote; free, no approval): its `network_secrets`
    list hosts and its `environment_variable_names` list names, never values. That replaces the fresh-session
-   probes, which cost about 0.17 USD each (DIAGNOSIS 2 Dec 23:15).
+   probes, which cost about 0.17 USD each (DIAGNOSIS 2 Dec 23:15). The daily ask for the token is a call to
+   request_credential (host `graph.instagram.com`, bearer), made once a day as the **last** call of the daily
+   review. The form keeps the run open until the owner answers or the next hourly event closes it, so nothing
+   may come after it. A form closed unanswered is not a refusal (3 Dec 01:08 was closed by a worker restart).
    **Token life:** long-lived tokens last about 60 days. On Mondays, and at the handover, run
    `python -m atlas token --refresh`. It checks the token, extends it about 60 days, and records the expiry date
    (never the token) in content/token_status.json. If it fails, or says the refresh returned a new token, or fewer
