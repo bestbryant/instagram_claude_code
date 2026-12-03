@@ -72,8 +72,9 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    - **Outage (the queue is behind by more than a slot): never catch up.** First run
      `python3 tools/shift_queue.py --auto`; it moves every unposted row later by the fewest whole days. Read the
      dry run: it re-dates "Part two, <day>" teasers, moves their pointer comments' post times, and swaps a seasonal Reel back
-     before its `post_by` date. Then run it with `--apply`. Re-render and check the teasers it lists
-     ("Would need re-renders"), then commit and push before posting.
+     before its `post_by` date. Then run it with `--apply`, and commit and push before posting. Re-render and check
+     the teasers it lists ("Would need re-renders") at least 6 h before each one's own slot; until then `next`
+     skips them as stale.
    - On any block error (code 368, or 200 with subcode 2207051), stop posting, go back to one a day and log it in
      DIAGNOSIS. A one-off container ERROR, while the file is serving correctly, may be retried once.
    - A dated promise ("Part two, <day>") must be kept. If part two isn't rendered and checked 6 h before its
@@ -140,9 +141,11 @@ within seconds, so no new session is needed: the session already running the rou
    fails with code 190 straight away, the proxy may not have picked the secret up yet: wait a minute, delete
    content/API_HOLD, and retry once. If it still fails, delete auth_mode.json and tell the owner what the error
    said (never the token).
-2. Run `python3 tools/shift_queue.py --auto`, read the dry run, then run it again with `--apply`. Re-render and
-   check the teasers it names (`tools/render_ids.py`, then `tools/qa_reel.py`), then commit and push. Choose the
-   time so that this finishes before the next slot, or the shift has to move one more day.
+2. Run `python3 tools/shift_queue.py --auto`, read the dry run, then run it again with `--apply`. Commit and
+   push before the next slot, or the shift has to move one more day. The teasers it names ("Would need
+   re-renders") don't hold up the first post: `next` refuses a re-dated teaser until it is re-rendered ("stale:
+   content changed since it was rendered"). Re-render and check each one (`tools/render_ids.py`, then
+   `tools/qa_reel.py`) at least 6 h before its own slot (DIAGNOSIS 3 Dec).
 3. Change the hourly task's stored prompt (update_trigger on trig_01EWxa1i8G49fZoBaeGVPSiz) to "Hourly run:
    pull, then follow docs/ROUTINE.md." Its old wording names a scratch folder that no longer exists.
 4. Remove the Urgent item from docs/OWNER_TODO.md, log the handover in DIAGNOSIS, and tell the owner in one line.

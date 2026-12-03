@@ -2,6 +2,23 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-03 daily review (12:15 UTC): day sixteen without the token; the teaser re-renders don't hold up the first post
+- **Numbers:** none. No API calls since 17 Nov 17:08, and no post since Lull (17 Nov 14:11, about 382 h ago). With today's 14:00 slot, 32 slots are missed.
+- **Token:** get_environment at every run since 2 Dec 23:15 shows no environment variables and no network secrets.
+  - The credential form opened at 01:08 was closed unanswered by a worker restart, so this review ends by opening it again.
+  - The fresh-session probes have stopped. get_environment replaces them at no cost.
+- **Shift:** `--auto` now gives 15 days. The first post would be 076 at 3 Dec 20:00.
+  - Christmas: Eve 17 Dec, Noel 21 Dec, Crumb 22 Dec (swapped with 053), June 23 Dec, Lode 23 Dec (swapped with 061). All five make 23 Dec.
+  - Re-dated teasers: 018 ("Part two, Saturday", 4 Dec 20:00) and 046 ("Part two, Thursday", 9 Dec 20:00).
+- **Finding:** ROUTINE said the handover's shift and both teaser re-renders (about 20 min) must finish before the next slot, "or the shift has to move one more day". That is stricter than it needs to be.
+  - I checked `check_item` in memory on 018 and 046 with their teaser re-dated: it returns "stale: content changed since it was rendered" for both. So `next` can't post the old weekday.
+  - Neither teaser is the first slot after a shift (they land 1 and 6 days later).
+  - So a token that arrives at, say, 13:45 would have cost a whole day for nothing.
+- **Change:** ROUTINE "Handover" step 2 and the outage rule in step 4 now say:
+  - commit and push the shift before the next slot;
+  - re-render each teaser at least 6 h before its own slot, the same margin as the dated-promise rule.
+- **How we'll know:** at the handover, the first slot posts on time, and 018 posts at its own slot with the new weekday.
+
 ## 2026-12-02 23:15 UTC: a second way in for the token, tested on the live API
 - **What changed:** the session gained two environment tools. get_environment (free, no approval) shows this environment's variable names and saved network secrets, never values. request_credential shows the owner a secure form, whose secret the network proxy adds to requests to one host, in this session within seconds.
 - **Now:** no variables at all (`environment_variable_names: null`) and no network secrets. So the token is definitely still missing. The environment is the personal one named for this repo, not the Default.
