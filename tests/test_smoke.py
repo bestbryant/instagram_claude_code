@@ -103,6 +103,35 @@ def test_christmas_reels_have_post_by():
             assert r.get("post_by"), (r["entry"], e["hook"])
 
 
+def test_seasonal_swaps_one_a_day():
+    """An outage shift that pushes seasonal Reels past post_by swaps them into the latest free days, one a day, in their
+    old order, instead of crowding the last slots (DIAGNOSIS 4 Dec: four Christmas Reels had landed on 22-23 Dec)."""
+    import contextlib
+    import importlib.util
+    import io
+    import tempfile
+    spec = importlib.util.spec_from_file_location("shift_queue", ROOT / "tools" / "shift_queue.py")
+    sq = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sq)
+    slots = [f"2026-12-{d}T{h}:00:00Z" for d in range(19, 24) for h in ("14", "20")]
+    rows = [{"entry": f"o{i}", "kind": "reel", "not_before": s} for i, s in enumerate(slots)]
+    rows += [{"entry": f"s{i}", "kind": "reel", "not_before": f"2026-12-{24 + 2 * i}T14:00:00Z", "post_by": "2026-12-23"}
+             for i in range(3)]
+    with tempfile.TemporaryDirectory() as tmp:
+        sq.CONTENT = Path(tmp)
+        for name, obj in (("schedule.json", rows), ("published.json", []), ("comments.json", [])):
+            (sq.CONTENT / name).write_text(json.dumps(obj))
+        argv, sys.argv = sys.argv, ["shift_queue.py", "--days", "0", "--apply"]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                sq.main()
+        finally:
+            sys.argv = argv
+        got = {r["entry"]: r["not_before"] for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
+    assert [got[f"s{i}"] for i in range(3)] == ["2026-12-21T20:00:00Z", "2026-12-22T20:00:00Z", "2026-12-23T20:00:00Z"], got
+    assert sorted(got.values()) == sorted(slots + [f"2026-12-{24 + 2 * i}T14:00:00Z" for i in range(3)])
+
+
 def test_proxy_auth_never_sends_a_token():
     """Proxy mode (the token is a network secret the session's proxy adds): requests carry the placeholder header and
     no access_token parameter, since a parameter would override the header. A token in the environment wins."""
@@ -163,6 +192,7 @@ def test_proxy_auth_never_sends_a_token():
 if __name__ == "__main__":
     test_proxy_auth_never_sends_a_token()
     test_christmas_reels_have_post_by()
+    test_seasonal_swaps_one_a_day()
     test_pointer_comments_wait()
     test_voice_lint()
     test_request_names()

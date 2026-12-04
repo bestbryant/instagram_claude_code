@@ -72,7 +72,7 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    - **Outage (the queue is behind by more than a slot): never catch up.** First run
      `python3 tools/shift_queue.py --auto`; it moves every unposted row later by the fewest whole days. Read the
      dry run: it re-dates "Part two, <day>" teasers, moves their pointer comments' post times, and swaps a seasonal Reel back
-     before its `post_by` date. Then run it with `--apply`, and commit and push before posting. Re-render and check
+     before its `post_by` date, one seasonal Reel a day where the days allow. Then run it with `--apply`, and commit and push before posting. Re-render and check
      the teasers it lists ("Would need re-renders") at least 6 h before each one's own slot; until then `next`
      skips them as stale.
    - On any block error (code 368, or 200 with subcode 2207051), stop posting, go back to one a day and log it in

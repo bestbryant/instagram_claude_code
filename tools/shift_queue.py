@@ -74,11 +74,16 @@ def main():
     # a seasonal Reel (post_by, e.g. Christmas) that the shift pushed past its date swaps slots with the latest ordinary
     # floating Reel that still lands on or before that date, so every slot stays filled and nothing misses its season
     # teased pairs never swap: a part one names its part two's weekday on screen, so it must stay just before it
+    # one seasonal Reel a day where possible (4 Dec): taking the latest slots crowded four Christmas Reels into the
+    # last two days, with no slack for a lost day and each one's first 48 h on Christmas Eve or Day; the latest-dated
+    # goes first, so the swapped ones keep their order
     part_ones = {tuple(r["after"]) for r in schedule if r.get("after")}
     moved = [r for r in schedule if r["kind"] == "reel" and (r["entry"], r["kind"]) not in done and r.get("not_before")
              and not r.get("fixed_date") and not r.get("after") and (r["entry"], r["kind"]) not in part_ones
              and r["entry"] in new_slot]
-    for row in sorted((r for r in moved if r.get("post_by")), key=lambda r: r["post_by"]):
+    seasonal = [r for r in moved if r.get("post_by")]
+    taken = {r["not_before"][:10] for r in seasonal if r["not_before"][:10] <= r["post_by"]}
+    for row in sorted(seasonal, key=lambda r: (r["post_by"], r["not_before"]), reverse=True):
         if row["not_before"][:10] <= row["post_by"]:
             continue
         swaps = [r for r in moved if not r.get("post_by") and r["not_before"][:10] <= row["post_by"]
@@ -86,7 +91,9 @@ def main():
         if not swaps:
             print(f"  WARNING: {row['entry']} must post by {row['post_by']} and no ordinary Reel is early enough to swap with")
             continue
-        other = max(swaps, key=lambda r: r["not_before"])
+        free_day = [r for r in swaps if r["not_before"][:10] not in taken]
+        other = max(free_day or swaps, key=lambda r: r["not_before"])
+        taken.add(other["not_before"][:10])
         print(f"  seasonal: {row['entry']} {row['not_before']} <-> {other['entry']} {other['not_before']} (post by {row['post_by']})")
         row["not_before"], other["not_before"] = other["not_before"], row["not_before"]
         new_slot[row["entry"]], new_slot[other["entry"]] = _iso(row["not_before"]), _iso(other["not_before"])

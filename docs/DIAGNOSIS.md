@@ -2,6 +2,29 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-04 daily review (12:10 UTC): day seventeen without the token; the Christmas Reels no longer crowd the last two days
+- **Numbers:** none.
+  - No API calls since 17 Nov 17:08, and no post since Lull (17 Nov 14:11, about 406 h ago).
+  - Counting today's 14:00 slot, 34 slots are missed.
+- **Token:** get_environment, run every hour since 3 Dec 12:15, still shows no environment variables and no network secrets.
+  - The container restarted at 22:07 on 3 Dec and again at about 12:07 today. Nothing was lost: the repo is at 69a36a3, the narrator and transcriber still load, and the smoke tests pass.
+- **Shift:** `--auto` now gives 16 days. The first post would be 076 at 4 Dec 20:00.
+  - Re-dated teasers: 018 becomes "Part two, Sunday" (posts 5 Dec 20:00) and 046 becomes "Part two, Friday" (posts 10 Dec 20:00).
+- **Finding:** all five Christmas Reels still make 23 Dec, but the swap took the latest slots before the date. At 16 days, four of the five landed in the last four slots: Noel 22 Dec 14:00, Crumb 22 Dec 20:00, June 23 Dec 14:00, Lode 23 Dec 20:00. That gives:
+  - No slack. One lost day on 22 or 23 Dec costs two Christmas Reels: a block drops us to one a day, a long worker outage, or a container that fails twice. All three have happened before (29 Oct ERROR, 17 Nov token loss, restarts on 1, 3 and 4 Dec).
+  - First 48 hours on Christmas Eve and Christmas Day. We read every Reel at 48 h, so the 23 Dec pair would be judged on the two days when "last-minute shopping" and "going home" are over.
+  - Four same-season Reels back to back, competing for the same viewers.
+- **Change (code):** `tools/shift_queue.py` now puts at most one seasonal Reel on any day where the days allow.
+  - The latest-dated Reel swaps first, so the swapped Reels keep their order. When there aren't enough free days, it falls back to the old rule.
+  - At today's 16 days: Eve 18 Dec, June 20 Dec, Crumb 21 Dec, Noel 22 Dec, Lode 23 Dec. That is one a day, with Lode ("people who go home for Christmas") last.
+  - Dry runs at 17, 18, 20, 22, 25, 28 and 30 days: all five still make 23 Dec, one a day.
+  - The limit hasn't moved. It handles the same number of shifts as before, up to 32 days (a token back by about 20 Dec). At 33 days two Reels warn, under the old rule and the new one alike.
+  - Teased pairs still never swap.
+- **Change (test):** a new smoke test, `test_seasonal_swaps_one_a_day`, runs the shift on a made-up queue.
+  - It fails on the old rule and passes on the new one.
+  - It checks that every slot stays filled. All smoke tests pass.
+- **How we'll know:** the shift at the handover prints one seasonal swap per day, and every Christmas Reel posts by 23 Dec.
+
 ## 2026-12-03 daily review (12:15 UTC): day sixteen without the token; the teaser re-renders don't hold up the first post
 - **Numbers:** none. No API calls since 17 Nov 17:08, and no post since Lull (17 Nov 14:11, about 382 h ago). With today's 14:00 slot, 32 slots are missed.
 - **Token:** get_environment at every run since 2 Dec 23:15 shows no environment variables and no network secrets.
