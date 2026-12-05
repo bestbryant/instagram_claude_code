@@ -139,8 +139,17 @@ within seconds, so no new session is needed: the session already running the rou
 1. Confirm get_environment lists a network secret for `graph.instagram.com`. Write content/auth_mode.json
    (`{"mode": "proxy", "host": "graph.instagram.com"}`), then run `python -m atlas token --refresh`. If it
    fails with code 190 straight away, the proxy may not have picked the secret up yet: wait a minute, delete
-   content/API_HOLD, and retry once. If it still fails, delete auth_mode.json and tell the owner what the error
-   said (never the token).
+   content/API_HOLD, and retry once. If it still fails, read the error before giving up (DIAGNOSIS 5 Dec):
+   - "Cannot parse access token" means the placeholder reached Instagram, so the proxy hasn't added the secret
+     yet (the 2 Dec test with a dummy header gave this exact message). A secret saved through the form reaches
+     this session within seconds, but the docs only promise that a *new* session picks up one saved in the
+     environment's settings. Delete auth_mode.json and API_HOLD, and at each of the next three hourly runs, while
+     get_environment still lists the secret, write auth_mode.json and try the refresh once (delete the 3 h
+     API_HOLD a 190 sets first: a secret that hasn't arrived is not a rate limit). If all three fail, delete
+     auth_mode.json, tell the owner, and use the new-session steps under "As an environment variable" (the new
+     session writes auth_mode.json before its first refresh).
+   - Any other 190 (expired, invalidated, wrong app) means the secret arrived but the token is bad: delete
+     auth_mode.json and ask the owner for a fresh token at once with request_credential. Never quote the token.
 2. Run `python3 tools/shift_queue.py --auto`, read the dry run, then run it again with `--apply`. Commit and
    push before the next slot, or the shift has to move one more day. The teasers it names ("Would need
    re-renders") don't hold up the first post: `next` refuses a re-dated teaser until it is re-rendered ("stale:
@@ -150,9 +159,12 @@ within seconds, so no new session is needed: the session already running the rou
    pull, then follow docs/ROUTINE.md." Its old wording names a scratch folder that no longer exists.
 4. Remove the Urgent item from docs/OWNER_TODO.md, log the handover in DIAGNOSIS, and tell the owner in one line.
 
-**As an environment variable.** Environment settings reach only sessions created after the setting is saved,
-and the session that has run the routine since October is woken by its scheduled task, so it can't see a
-variable added later. Then do these steps in order, so that only one session ever runs the routine:
+**As an environment variable.** First look in this session: the hourly check prints "token: set in env" when
+`$IG_ACCESS_TOKEN` is here. Variables apply when a session starts or resumes (update_environment's
+description), and worker restarts resume this one several times a day (1, 3, 4 and 5 Dec). If it is here, do
+the handover in this session as for a network secret, minus auth_mode.json (an environment token wins), and skip
+the steps below. Only if get_environment lists `IG_ACCESS_TOKEN` and this session still lacks it three hourly
+runs later, do these steps in order, so that only one session ever runs the routine:
 1. Disable the old hourly task (trig_01EWxa1i8G49fZoBaeGVPSiz) with update_trigger enabled=false.
 2. Shift and re-render as in step 2 above, then commit and push.
 3. Create one new operator session in the same environment (create_session). That session can see

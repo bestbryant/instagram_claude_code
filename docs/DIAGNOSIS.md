@@ -2,6 +2,27 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-05 daily review (12:15 UTC): day eighteen without the token; a token saved in settings no longer fails the handover after one retry
+- **Numbers:** none.
+  - No API calls since 17 Nov 17:08, and no post since Lull (17 Nov 14:11, about 430 h ago).
+  - Counting today's 14:00 slot, 36 slots are missed.
+- **Token:** get_environment, run every hour since the last review, still shows no environment variables and no network secrets.
+  - The form opened at 4 Dec 22:07 was closed unanswered by a worker restart. That makes three closed forms (3 Dec 01:08, about 3 Dec 12:15, 4 Dec 22:07).
+  - The container restarted again just before this review (uptime 0 min at 12:07). Nothing was lost: the repo is at 7d347e2, the smoke tests pass, and the narrator and transcriber still import.
+- **Shift:** `--auto` now gives 17 days. The first post would be 076 at 5 Dec 20:00.
+  - Christmas, one a day: Eve 19 Dec, June 20 Dec, Crumb 21 Dec, Lode 22 Dec, Noel 23 Dec (Noel needs no swap at this shift).
+  - Re-dated teasers: 018 becomes "Part two, Monday" (018b posts 7 Dec 20:00) and 046 becomes "Part two, Saturday" (046b posts 12 Dec 20:00).
+- **Finding:** with three forms closed by restarts, the owner's likeliest route is now the settings page (OWNER_TODO's fallback). The handover doesn't hold up on that route.
+  - The current docs (read_documentation, environment.secrets) say a secret added in the environment's settings is picked up by "a new session". Only the form promises this session "within seconds". The same docs call the section "API credentials" in apps that haven't updated.
+  - ROUTINE's handover tried the refresh twice, a minute apart, then gave up and told the owner. A secret saved in settings could fail both tries only because this session hadn't received it yet. We would then have asked the owner for a token they had already given.
+  - The two failures look different from here. The 2 Dec test showed that a header the proxy never filled gives "Cannot parse access token". A real but bad token gives an expired or invalid message. The handover didn't use that difference.
+  - The environment-variable branch said the running session "can't see a variable added later", so it went straight to a new session. update_environment's description says variables apply when a session starts or resumes, and this session resumes after every worker restart (1, 3, 4 and 5 Dec). So a variable would likely reach it within hours, with no second session and no second scheduled task.
+- **Change (docs):**
+  - ROUTINE "Handover" step 1 now reads the error. "Cannot parse access token" means the secret hasn't arrived: retry once at each of the next three hourly runs, deleting the 3 h API_HOLD first, and fall back to a new session only after that. Any other 190 means a bad token: ask for a fresh one at once.
+  - The environment-variable branch now checks this session first ("token: set in env") and does the handover here if the variable has arrived. It creates a new session only if the variable is still missing here three hourly runs after get_environment lists it.
+  - OWNER_TODO gets today's date and the "API credentials" name for the settings section.
+- **How we'll know:** a secret saved in settings either works in this session within three hourly runs or goes through the new-session path. In neither case is the owner asked for a token they have already given. A bad token is caught on the first try.
+
 ## 2026-12-04 daily review (12:10 UTC): day seventeen without the token; the Christmas Reels no longer crowd the last two days
 - **Numbers:** none.
   - No API calls since 17 Nov 17:08, and no post since Lull (17 Nov 14:11, about 406 h ago).
