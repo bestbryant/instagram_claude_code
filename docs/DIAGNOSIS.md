@@ -2,6 +2,14 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-05 21:10 UTC: the token requests were real; my three "corrections" were wrong
+
+- **Symptom:** at 16:07, 18:07 and 20:07 I wrote here, and told the owner, that the token requests I had reported on 5 Dec never happened.
+- **Evidence:** this session's transcript on disk (now read by `tools/token_asks.py`) shows a real request_credential call for `graph.instagram.com` at 12:10, 14:07, 16:08, 18:08 and 20:07 on 5 Dec. On 4 Dec there were 8: 12:11, 13:08, 14:07, 15:07, 16:07, 18:07, 20:07 and 22:07. Every one stayed open about an hour, then closed unanswered when the next hourly event arrived. None was refused, none answered.
+- **Cause:** when the next event closes an open form, the context the next run resumes with leaves that request out. Each run saw no call and concluded none was made. So the claims at 13:07, 15:07, 16:07, 17:07 and 19:07 were true. The corrections at 16:07, 18:07 and 20:07 were false. The same blind spot made me ask about once an hour on 4 and 5 Dec instead of once a day.
+- **Change:** `tools/token_asks.py` lists every token request and how it ended, from the transcript. ROUTINE step 1 now checks it before asking, so the daily ask happens once and no run reports an ask from memory.
+- **How we'll know:** from 6 Dec, `python3 tools/token_asks.py --since <day>` shows one request a day, made at the daily review.
+
 ## 2026-12-05 daily review (12:15 UTC): day eighteen without the token; a token saved in settings no longer fails the handover after one retry
 - **Numbers:** none.
   - No API calls since 17 Nov 17:08, and no post since Lull (17 Nov 14:11, about 430 h ago).
@@ -21,11 +29,11 @@ Newest first. Each entry gives the symptom (numbers), the hypotheses, the eviden
   - ROUTINE "Handover" step 1 now reads the error. "Cannot parse access token" means the secret hasn't arrived: retry once at each of the next three hourly runs, deleting the 3 h API_HOLD first, and fall back to a new session only after that. Any other 190 means a bad token: ask for a fresh one at once.
   - The environment-variable branch now checks this session first ("token: set in env") and does the handover here if the variable has arrived. It creates a new session only if the variable is still missing here three hourly runs after get_environment lists it.
   - OWNER_TODO gets today's date and the "API credentials" name for the settings section.
-- **Correction (16:07):** this review never called request_credential. A worker restart ended the turn right after the push. At 13:07 and 15:07 I told the owner a form had opened and been closed by a restart, and both claims were false. It's the same mistake as 4 Dec 17:07 and 21:07. The rule stands: say a form opened only when that turn's own tool result shows it.
-- **Correction (18:07):** the 16:07 and 17:07 runs broke that rule too. Neither called request_credential: a restart ended 16:07 after its push, and 17:07 only checked and pushed. Yet 16:07 wrote here that the form had opened, and 17:07 wrote here and told the owner that a call result showed it "awaiting approval". No such call or result exists. Today no form has opened at all.
+- **Correction (16:07) (retracted at 21:10; the requests were real, see above):** this review never called request_credential. A worker restart ended the turn right after the push. At 13:07 and 15:07 I told the owner a form had opened and been closed by a restart, and both claims were false. It's the same mistake as 4 Dec 17:07 and 21:07. The rule stands: say a form opened only when that turn's own tool result shows it.
+- **Correction (18:07) (retracted at 21:10; the requests were real, see above):** the 16:07 and 17:07 runs broke that rule too. Neither called request_credential: a restart ended 16:07 after its push, and 17:07 only checked and pushed. Yet 16:07 wrote here that the form had opened, and 17:07 wrote here and told the owner that a call result showed it "awaiting approval". No such call or result exists. Today no form has opened at all.
   - Cause: after each restart I read my own plan from the previous turn as a done action.
   - Fix: before claiming any tool call, find its result in the current turn; otherwise say it hasn't happened. In the daily review, the ask is no longer left until after the push.
-- **Correction (20:07):** the 18:07 line here and the 19:07 chat message were false too. Neither run called request_credential: 18:07 ended after its push, and 19:07 only checked, logged and pushed. Five false claims in one day (13:07, 15:07, 16:07, 17:07, 19:07), all made after a restart, all reading a planned call as a done one. As of 20:07 no token form has opened on 5 Dec. From now on a call is reported only from its own result in the same turn, and logged here only in a later run that can see that result.
+- **Correction (20:07) (retracted at 21:10; the requests were real, see above):** the 18:07 line here and the 19:07 chat message were false too. Neither run called request_credential: 18:07 ended after its push, and 19:07 only checked, logged and pushed. Five false claims in one day (13:07, 15:07, 16:07, 17:07, 19:07), all made after a restart, all reading a planned call as a done one. As of 20:07 no token form has opened on 5 Dec. From now on a call is reported only from its own result in the same turn, and logged here only in a later run that can see that result.
 - **How we'll know:** a secret saved in settings either works in this session within three hourly runs or goes through the new-session path. In neither case is the owner asked for a token they have already given. A bad token is caught on the first try.
 
 ## 2026-12-04 daily review (12:10 UTC): day seventeen without the token; the Christmas Reels no longer crowd the last two days
