@@ -42,6 +42,9 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    request_credential (host `graph.instagram.com`, bearer), made once a day as the **last** call of the daily
    review. The form keeps the run open until the owner answers or the next hourly event closes it, so nothing
    may come after it. A form closed unanswered is not a refusal (3 Dec 01:08 was closed by a worker restart).
+   A restart can end the review after its push, before the ask (5 Dec). So the next run checks: if no
+   request_credential call and result appear in a turn since the review, nothing was asked. Make the ask then,
+   as that run's last call, and never tell the owner a form opened unless that result is in front of you.
    **Token life:** long-lived tokens last about 60 days. On Mondays, and at the handover, run
    `python -m atlas token --refresh`. It checks the token, extends it about 60 days, and records the expiry date
    (never the token) in content/token_status.json. If it fails, or says the refresh returned a new token, or fewer
