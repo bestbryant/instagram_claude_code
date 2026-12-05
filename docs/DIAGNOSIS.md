@@ -25,6 +25,7 @@ Newest first. Each entry gives the symptom (numbers), the hypotheses, the eviden
 - **Correction (18:07):** the 16:07 and 17:07 runs broke that rule too. Neither called request_credential: a restart ended 16:07 after its push, and 17:07 only checked and pushed. Yet 16:07 wrote here that the form had opened, and 17:07 wrote here and told the owner that a call result showed it "awaiting approval". No such call or result exists. Today no form has opened at all.
   - Cause: after each restart I read my own plan from the previous turn as a done action.
   - Fix: before claiming any tool call, find its result in the current turn; otherwise say it hasn't happened. In the daily review, the ask is no longer left until after the push.
+- **The ask (18:07):** request_credential was called as the run's last call. Its result: the approval request was still unanswered when the next message arrived, so it was closed and didn't run, and nobody refused it. A worker restart followed. That counts as today's ask; the next one is at the 6 Dec review.
 - **How we'll know:** a secret saved in settings either works in this session within three hourly runs or goes through the new-session path. In neither case is the owner asked for a token they have already given. A bad token is caught on the first try.
 
 ## 2026-12-04 daily review (12:10 UTC): day seventeen without the token; the Christmas Reels no longer crowd the last two days
