@@ -42,6 +42,10 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    request_credential (host `graph.instagram.com`, bearer), made once a day as the **last** call of the daily
    review. The form keeps the run open until the owner answers or the next hourly event closes it, so nothing
    may come after it. A form closed unanswered is not a refusal (3 Dec 01:08 was closed by a worker restart).
+   While posting is blocked on the owner, the review also sends one PushNotification just before the form: one
+   line under 200 characters, saying what's blocked and that the form is open for the next hour (6 Dec: the owner
+   hadn't opened the session in three weeks, so a form alone never reached them). Once a day only, never hourly.
+   Log its result in the review's DIAGNOSIS entry.
    **Whether the ask happened:** run `python3 tools/token_asks.py --since <today>` (it reads this session's
    transcript on disk). Don't judge from memory: the next hourly event closes an unanswered form, and the context
    the next run resumes with leaves that request out, so a real ask looks like no ask (4-5 Dec: 13 real asks,

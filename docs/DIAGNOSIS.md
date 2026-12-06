@@ -2,6 +2,14 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-06 daily review (12:20 UTC): day nineteen without the token; the ask now reaches the owner's phone
+
+- **Numbers:** about 454 h since Lull (17 Nov 14:11 UTC), the last post; 37 slots missed. No network secret, no `IG_ACCESS_TOKEN`.
+- **Shift (dry run):** `tools/shift_queue.py --auto` says 18 days. The next slot is 6 Dec 20:00. The Christmas Reels land one a day, all by 23 Dec: Noel 19 Dec, Eve 20, June 21, Crumb 22, Lode 23. The teasers 018 (now "Tuesday") and 046 ("Sunday") need re-renders at the handover. Nothing is applied until the token is back.
+- **Finding:** the owner hasn't written in this session since at least 15 Nov. The transcript since then holds about 700 user-role entries, and every one is a scheduled trigger, a system notice or a restart notice. `tools/token_asks.py` lists 17 token forms since 2 Dec 23:14, none answered and none refused. Each stayed open about an hour. A chat message or a form reaches the owner only if they open the session, and for three weeks they haven't. Nothing in the routine reached them outside it.
+- **Change:** the daily review now sends one push notification (PushNotification) just before the form: one line, saying what's blocked and that the form is open for the next hour. It reaches the owner's desktop, and their phone when Remote Control is on. Once a day only, and only while posting is blocked on the owner. Today's result: "Mobile push requested." ROUTINE step 1 says this.
+- **How we'll know:** a token arrives, or the owner writes, within a few days of the first push. If neither happens by the 9 Dec review, the push isn't reaching them either. Then the review says so to the owner and keeps the one push a day, with no more than that.
+
 ## 2026-12-05 21:10 UTC: the token requests were real; my three "corrections" were wrong
 
 - **Symptom:** at 16:07, 18:07 and 20:07 I wrote here, and told the owner, that the token requests I had reported on 5 Dec never happened.
