@@ -2,6 +2,15 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-07 daily review (12:15 UTC): day twenty without the token; the push now names a route that works at any hour
+
+- **Numbers:** about 478 h since Lull (17 Nov 14:11 UTC), the last post; 39 slots missed counting today's 14:00. No network secret, no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review).
+- **Shift (dry run):** `tools/shift_queue.py --auto` says 19 days. The next slot is 7 Dec 20:00 (076). Christmas still lands one a day, all by 23 Dec: Noel 19 Dec, June 20, Eve 21, Crumb 22, Lode 23 (all 20:00). The teasers 018 (now "Wednesday", 018b on 9 Dec) and 046 ("Monday", 046b on 14 Dec) need re-renders at the handover. Nothing applied.
+- **Since the first push:** no token and no owner message. The transcript holds 142 user-role entries since 6 Dec 12:00, all triggers, system notices or one restart notice. `tools/token_asks.py`: 18 forms in all (2-6 Dec), every one closed unanswered, none refused. One day is too soon to judge the push; the 9 Dec check stands.
+- **Finding:** yesterday's push said "Open this session in the next hour to save a fresh token in the secure form." The form closes when the next hourly event arrives, so it lasts at most an hour, and a phone push can be read hours later. Read after 13:07, that push pointed at a form that no longer existed and named no other route. The settings route (read_documentation environment.secrets, read today: environment menu in the session title bar, Edit, Network secrets, labelled "API credentials" in apps that haven't updated) works at any hour. Its one catch is that a new session picks up the secret; ROUTINE's handover already covers that with three hourly retries, then the new-session path.
+- **Change:** today's push names the any-hour route: "Atlas of Elsewhere: no posts since 17 Nov, Instagram token missing. Add it any time: environment menu in the session title bar > Edit > Network secrets, host graph.instagram.com." (178 characters). Result: "Mobile push requested." ROUTINE step 1 now says the push never points at the form alone. The form still opens as the review's last call, as the fast route for an owner who is here.
+- **How we'll know:** a network secret appears in get_environment, or the owner writes. By the 9 Dec review, if neither has happened, tell the owner the pushes aren't reaching them and keep one a day.
+
 ## 2026-12-06 daily review (12:20 UTC): day nineteen without the token; the ask now reaches the owner's phone
 
 - **Numbers:** about 454 h since Lull (17 Nov 14:11 UTC), the last post; 37 slots missed. No network secret, no `IG_ACCESS_TOKEN`.

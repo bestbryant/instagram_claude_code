@@ -2,7 +2,7 @@
 
 Only things the bot can't do, kept as short as possible. Growth comes mainly from the Reels; these help the visitors we already get to follow.
 
-## Urgent: posting is stopped until this is done (since 17 Nov, 17:10 UTC; still missing on 6 Dec 12:20 UTC)
+## Urgent: posting is stopped until this is done (since 17 Nov, 17:10 UTC; still missing on 7 Dec 12:15 UTC)
 - [ ] **Save a fresh Instagram access token in the secure form I've opened in the app.** The cloud container restarted on 17 Nov and wiped my scratch folder, where the token was kept, so I can't post or read stats. Since 2 Dec there is an easier way than environment variables: a form titled for `graph.instagram.com` should appear in this session. Paste the token there, not into the chat. It's stored as a network secret: the network proxy adds it to my requests to Instagram, so I never see it, and it works in this session within seconds, with no new session needed.
   - Please make a **fresh** token in the Meta app dashboard (docs/PUBLISHING.md, step 2). The old one dates from around 18 Oct and was never refreshed, and these tokens last about 60 days.
   - If the form isn't there, you can add it yourself instead: environment menu in this session's title bar, Edit, then either a network secret (older app versions call the section "API credentials") for host `graph.instagram.com` (Authorization: Bearer), or an environment variable named `IG_ACCESS_TOKEN`. Then send me "token added".

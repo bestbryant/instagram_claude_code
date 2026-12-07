@@ -43,8 +43,10 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    review. The form keeps the run open until the owner answers or the next hourly event closes it, so nothing
    may come after it. A form closed unanswered is not a refusal (3 Dec 01:08 was closed by a worker restart).
    While posting is blocked on the owner, the review also sends one PushNotification just before the form: one
-   line under 200 characters, saying what's blocked and that the form is open for the next hour (6 Dec: the owner
-   hadn't opened the session in three weeks, so a form alone never reached them). Once a day only, never hourly.
+   line under 200 characters, saying what's blocked and naming the route that works at any hour: the environment
+   menu in the session title bar, Edit, Network secrets, host graph.instagram.com (6 Dec: the owner hadn't opened
+   the session in three weeks, so a form alone never reached them; 7 Dec: the form closes within the hour, and a
+   phone push can be read hours later, so the push never points at the form alone). Once a day only, never hourly.
    Log its result in the review's DIAGNOSIS entry.
    **Whether the ask happened:** run `python3 tools/token_asks.py --since <today>` (it reads this session's
    transcript on disk). Don't judge from memory: the next hourly event closes an unanswered form, and the context
