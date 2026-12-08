@@ -89,7 +89,8 @@ def main():
         swaps = [r for r in moved if not r.get("post_by") and r["not_before"][:10] <= row["post_by"]
                  and r["not_before"] < row["not_before"]]
         if not swaps:
-            print(f"  WARNING: {row['entry']} must post by {row['post_by']} and no ordinary Reel is early enough to swap with")
+            print(f"  WARNING: {row['entry']} must post by {row['post_by']} and no ordinary Reel is early enough to swap with; "
+                  "`next` will skip it (out of season), leaving its slot empty")
             continue
         free_day = [r for r in swaps if r["not_before"][:10] not in taken]
         other = max(free_day or swaps, key=lambda r: r["not_before"])

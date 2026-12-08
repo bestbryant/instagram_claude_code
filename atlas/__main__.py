@@ -569,6 +569,12 @@ def post_due_comments(now, dry_run=False):
         COMMENTS.write_text(json.dumps(todo, indent=2, ensure_ascii=False) + "\n")
 
 
+def past_post_by(item, now) -> bool:
+    """True once a seasonal row's post_by date (e.g. Christmas, "2026-12-23") is over in UTC. Such a Reel never
+    posts: a Christmas Reel in January reads as a mistake (DIAGNOSIS 8 Dec)."""
+    return bool(item.get("post_by")) and now.date().isoformat() > item["post_by"]
+
+
 def cmd_next(a):
     """Post every scheduled item that is due (day <= today), oldest first, at most --max per run.
     With --asap the days are ignored: post the next ready item in schedule order, once at least
@@ -601,6 +607,9 @@ def cmd_next(a):
             break
         if item.get("hold"):
             continue                                    # parked (see its note)
+        if past_post_by(item, now):
+            print(f"SKIP {item['entry']} {item['kind']}: past its post-by date {item['post_by']} (out of season; not posted)")
+            continue
         if item.get("not_before") and now < datetime.fromisoformat(item["not_before"].replace("Z", "+00:00")):
             continue                                    # held for its date (e.g. Halloween night)
         if item.get("after") and tuple(item["after"]) not in done:

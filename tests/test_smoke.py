@@ -132,6 +132,44 @@ def test_seasonal_swaps_one_a_day():
     assert sorted(got.values()) == sorted(slots + [f"2026-12-{24 + 2 * i}T14:00:00Z" for i in range(3)])
 
 
+def test_out_of_season_reels_never_post():
+    """A seasonal Reel past its post_by date is skipped by `next`, and the ordinary Reel behind it posts instead
+    (DIAGNOSIS 8 Dec: if the token comes back after 23 Dec, the Christmas Reels must not go up in January)."""
+    import contextlib
+    import io
+    import tempfile
+    import types
+    from datetime import datetime, timezone
+    import atlas.__main__ as m
+    row = {"entry": "x", "post_by": "2026-12-23"}
+    assert not m.past_post_by(row, datetime(2026, 12, 23, 23, 59, tzinfo=timezone.utc))
+    assert m.past_post_by(row, datetime(2026, 12, 24, 0, 1, tzinfo=timezone.utc))
+    assert not m.past_post_by({"entry": "y"}, datetime(2030, 1, 1, tzinfo=timezone.utc))
+    with tempfile.TemporaryDirectory() as tmp:
+        sched, log = Path(tmp) / "schedule.json", Path(tmp) / "published.json"
+        sched.write_text(json.dumps([
+            {"day": 1, "entry": "xmas", "kind": "reel", "not_before": "2000-12-20T20:00:00Z", "post_by": "2000-12-23"},
+            {"day": 1, "entry": "plain", "kind": "reel", "not_before": "2000-12-21T14:00:00Z"}]))
+        log.write_text("[]")
+        names = ("SCHEDULE", "LOG", "_publish", "check_item", "_find", "content_entries", "post_due_comments")
+        saved = {n: getattr(m, n) for n in names}
+        posted, out = [], io.StringIO()
+        try:
+            m.SCHEDULE, m.LOG = sched, log
+            m._find = lambda item: Path(tmp) / item["entry"]
+            m.check_item = lambda item, folder, entries: None
+            m.content_entries = lambda: {}
+            m.post_due_comments = lambda now, dry_run=False: None
+            m._publish = lambda folder, kind, base_url, dry_run: posted.append(folder.name) or "media"
+            with contextlib.redirect_stdout(out):
+                m.cmd_next(types.SimpleNamespace(asap=True, gap_hours=5, max=1, dry_run=True, base_url="x"))
+        finally:
+            for n, v in saved.items():
+                setattr(m, n, v)
+    assert posted == ["plain"], (posted, out.getvalue())
+    assert "SKIP xmas reel: past its post-by date" in out.getvalue()
+
+
 def test_proxy_auth_never_sends_a_token():
     """Proxy mode (the token is a network secret the session's proxy adds): requests carry the placeholder header and
     no access_token parameter, since a parameter would override the header. A token in the environment wins."""
@@ -191,6 +229,7 @@ def test_proxy_auth_never_sends_a_token():
 
 if __name__ == "__main__":
     test_proxy_auth_never_sends_a_token()
+    test_out_of_season_reels_never_post()
     test_christmas_reels_have_post_by()
     test_seasonal_swaps_one_a_day()
     test_pointer_comments_wait()
