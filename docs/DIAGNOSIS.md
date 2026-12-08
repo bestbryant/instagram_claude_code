@@ -2,6 +2,19 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-08 daily review (12:15 UTC): day twenty-one without the token; a Christmas Reel can no longer post in January
+
+- **Numbers:** about 502 h since Lull (17 Nov 14:11 UTC), the last post; 41 slots missed counting today's 14:00. No network secret, no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message: 145 user-role entries since the 7 Dec review, all triggers and system notices. `tools/token_asks.py`: 19 forms in all, the latest 7 Dec 12:09, all closed unanswered, none refused.
+- **Push:** today's: "Atlas of Elsewhere: no posts for 3 weeks, Instagram token missing. Add it any time: environment menu in the session title bar > Edit > Network secrets, host graph.instagram.com." Result: "Mobile push requested." That makes three (6, 7, 8 Dec), none answered. The 9 Dec check stands.
+- **Restart:** the container restarted at about 00:07. Nothing was lost: the repo was at 335ab67 and clean, the narrator and transcriber import, the voice model is cached, the smoke tests pass, and `tools/render_ids.py --list` finds 0 Reels to render. The handover's re-renders would run today.
+- **Shift (dry run):** 20 days. The next slot is 8 Dec 20:00 (076). Christmas, one a day, all 20:00: Noel 19 Dec, June 20, Crumb 21, Eve 22, Lode 23. Teasers 018 ("Thursday", 018b on 10 Dec) and 046 ("Tuesday", 046b on 15 Dec) need re-renders. Nothing applied.
+- **Finding:** the owner hasn't answered in 23 days, so the token may well come back after Christmas. Nothing handled that. `next` ignored `post_by`, and the shift only printed a WARNING when it couldn't land a seasonal Reel by its date. So a token back on 2 Jan would have posted all five Christmas Reels in January.
+- **Change (code, 4dc6ab4 then 86e7245):** `atlas/season.py` lets a seasonal row post up to a day after its `post_by` (a lost slot, a name request or the 5 h gap can push it past midnight on the 23rd), then never.
+  - The first version (4dc6ab4) only made `next` skip such rows. Two independent reviewers found a blocking flaw: a skipped row stayed live in the queue. `--auto` then measured the next outage from it and shifted the whole queue by 9+ days. `next` also printed five SKIP lines every hour indefinitely. Both reproduced it on scratch copies.
+  - The fix (86e7245): the shift and the render list ignore out-of-season rows. The shift retires a seasonal row it can't land in season (held, with an "out of season" note). `next` retires one that slips past, with one SKIP line. A name request no longer moves a seasonal row (one reviewer showed a request on 21 Dec could push Lode past the 23rd).
+  - Two new smoke tests both fail on the old code (the old shift moved the queue 9,834 days for a dead row dated 2000) and pass now. Today's dry run is unchanged. ROUTINE step 4 says this. A third reviewer is re-checking the fix.
+- **How we'll know:** no Christmas Reel posts after 24 Dec, whenever the token comes back. A late handover's dry run lists the retired rows by name, and the next `--auto` after them measures from a live row.
+
 ## 2026-12-07 daily review (12:15 UTC): day twenty without the token; the push now names a route that works at any hour
 
 - **Numbers:** about 478 h since Lull (17 Nov 14:11 UTC), the last post; 39 slots missed counting today's 14:00. No network secret, no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review).
