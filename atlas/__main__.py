@@ -25,6 +25,7 @@ import numpy as np
 from PIL import Image
 
 from . import captions, text
+from .season import out_of_season
 from .render import Spec, build, frame, ink_palette, printed, seed_from, spec_inks, to_image
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -327,7 +328,8 @@ REQUEST_LEAD_HOURS = 24   # time to write a voiced planet for a request, render 
 def queue_request(entry_id: str, by: str, now=None) -> str:
     """Give a requested planet's Reel the first queued slot at least REQUEST_LEAD_HOURS away.
     The queue keeps its slot times (two a day: content/schedule.json not_before) and everything from that slot on
-    moves one slot later. Fixed nights (rows marked fixed_date, e.g. Halloween) and teased pairs (a part two, the row
+    moves one slot later. Fixed nights (rows marked fixed_date, e.g. Halloween), seasonal rows (post_by: moving one
+    could push it out of season, DIAGNOSIS 8 Dec) and teased pairs (a part two, the row
     with 'after', and the part one whose end card names its weekday) keep theirs. The row is held until the Reel has been checked
     (python3 tools/add_batch.py --release ID)."""
     from datetime import datetime, time, timedelta, timezone
@@ -336,10 +338,11 @@ def queue_request(entry_id: str, by: str, now=None) -> str:
     posted = {(x["entry"], x["kind"]) for x in (json.loads(LOG.read_text()) if LOG.exists() else [])}
     when = lambda r: datetime.fromisoformat(r["not_before"].replace("Z", "+00:00"))
     stamp = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
-    live = [r for r in sched if r.get("not_before") and r["kind"] == "reel" and not r.get("hold") and (r["entry"], r["kind"]) not in posted]
+    live = [r for r in sched if r.get("not_before") and r["kind"] == "reel" and not r.get("hold")
+            and (r["entry"], r["kind"]) not in posted and not out_of_season(r, now)]
     lead = now + timedelta(hours=REQUEST_LEAD_HOURS)
     part_ones = {tuple(r["after"]) for r in live if r.get("after")}
-    keep = lambda r: r.get("fixed_date") or r.get("after") or (r["entry"], r["kind"]) in part_ones
+    keep = lambda r: r.get("fixed_date") or r.get("post_by") or r.get("after") or (r["entry"], r["kind"]) in part_ones
     later = sorted((r for r in live if not keep(r) and when(r) >= lead), key=when)
     pinned = {when(r) for r in live if keep(r) and when(r) >= lead}
     if later:
@@ -569,12 +572,6 @@ def post_due_comments(now, dry_run=False):
         COMMENTS.write_text(json.dumps(todo, indent=2, ensure_ascii=False) + "\n")
 
 
-def past_post_by(item, now) -> bool:
-    """True once a seasonal row's post_by date (e.g. Christmas, "2026-12-23") is over in UTC. Such a Reel never
-    posts: a Christmas Reel in January reads as a mistake (DIAGNOSIS 8 Dec)."""
-    return bool(item.get("post_by")) and now.date().isoformat() > item["post_by"]
-
-
 def cmd_next(a):
     """Post every scheduled item that is due (day <= today), oldest first, at most --max per run.
     With --asap the days are ignored: post the next ready item in schedule order, once at least
@@ -607,8 +604,12 @@ def cmd_next(a):
             break
         if item.get("hold"):
             continue                                    # parked (see its note)
-        if past_post_by(item, now):
-            print(f"SKIP {item['entry']} {item['kind']}: past its post-by date {item['post_by']} (out of season; not posted)")
+        if out_of_season(item, now):                    # never posts; retired (held) so the shift, the request
+            print(f"SKIP {item['entry']} {item['kind']}: out of season (post by {item['post_by']}); retired, never posted")
+            if not a.dry_run:                           # queue and the next run all leave it alone
+                item["hold"] = True
+                item["note"] = f"out of season: missed post_by {item['post_by']}; retired {now:%Y-%m-%d}, never posted"
+                SCHEDULE.write_text(json.dumps(schedule, indent=1, ensure_ascii=False) + "\n")
             continue
         if item.get("not_before") and now < datetime.fromisoformat(item["not_before"].replace("Z", "+00:00")):
             continue                                    # held for its date (e.g. Halloween night)

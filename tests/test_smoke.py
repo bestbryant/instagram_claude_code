@@ -133,41 +133,88 @@ def test_seasonal_swaps_one_a_day():
 
 
 def test_out_of_season_reels_never_post():
-    """A seasonal Reel past its post_by date is skipped by `next`, and the ordinary Reel behind it posts instead
-    (DIAGNOSIS 8 Dec: if the token comes back after 23 Dec, the Christmas Reels must not go up in January)."""
+    """A seasonal Reel past its post_by date plus a day's grace never posts: `next` skips it, retires it (held, so it
+    says so once), and the ordinary Reel behind it posts instead (DIAGNOSIS 8 Dec: if the token comes back after
+    Christmas, the Christmas Reels must not go up in January)."""
     import contextlib
     import io
     import tempfile
     import types
     from datetime import datetime, timezone
     import atlas.__main__ as m
+    from atlas.season import out_of_season
     row = {"entry": "x", "post_by": "2026-12-23"}
-    assert not m.past_post_by(row, datetime(2026, 12, 23, 23, 59, tzinfo=timezone.utc))
-    assert m.past_post_by(row, datetime(2026, 12, 24, 0, 1, tzinfo=timezone.utc))
-    assert not m.past_post_by({"entry": "y"}, datetime(2030, 1, 1, tzinfo=timezone.utc))
-    with tempfile.TemporaryDirectory() as tmp:
-        sched, log = Path(tmp) / "schedule.json", Path(tmp) / "published.json"
-        sched.write_text(json.dumps([
-            {"day": 1, "entry": "xmas", "kind": "reel", "not_before": "2000-12-20T20:00:00Z", "post_by": "2000-12-23"},
-            {"day": 1, "entry": "plain", "kind": "reel", "not_before": "2000-12-21T14:00:00Z"}]))
-        log.write_text("[]")
-        names = ("SCHEDULE", "LOG", "_publish", "check_item", "_find", "content_entries", "post_due_comments")
-        saved = {n: getattr(m, n) for n in names}
+    assert not out_of_season(row, datetime(2026, 12, 24, 23, 59, tzinfo=timezone.utc))   # a slip past midnight still posts
+    assert out_of_season(row, datetime(2026, 12, 25, 0, 1, tzinfo=timezone.utc))
+    assert not out_of_season({"entry": "y"}, datetime(2030, 1, 1, tzinfo=timezone.utc))
+    rows = [{"day": 1, "entry": "xmas", "kind": "reel", "not_before": "2000-12-20T20:00:00Z", "post_by": "2000-12-23"},
+            {"day": 1, "entry": "plain", "kind": "reel", "not_before": "2000-12-21T14:00:00Z"}]
+    names = ("SCHEDULE", "LOG", "_publish", "check_item", "_find", "content_entries", "post_due_comments")
+    saved = {n: getattr(m, n) for n in names}
+
+    def run(tmp, dry_run):
         posted, out = [], io.StringIO()
-        try:
-            m.SCHEDULE, m.LOG = sched, log
+        m._publish = lambda folder, kind, base_url, dry_run: posted.append(folder.name) or "media"
+        with contextlib.redirect_stdout(out):
+            m.cmd_next(types.SimpleNamespace(asap=True, gap_hours=5, max=1, dry_run=dry_run, base_url="x"))
+        return posted, out.getvalue()
+
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            m.SCHEDULE, m.LOG = Path(tmp) / "schedule.json", Path(tmp) / "published.json"
             m._find = lambda item: Path(tmp) / item["entry"]
             m.check_item = lambda item, folder, entries: None
             m.content_entries = lambda: {}
             m.post_due_comments = lambda now, dry_run=False: None
-            m._publish = lambda folder, kind, base_url, dry_run: posted.append(folder.name) or "media"
+            m.SCHEDULE.write_text(json.dumps(rows))
+            m.LOG.write_text("[]")
+            posted, out = run(tmp, dry_run=True)
+            assert posted == ["plain"] and "SKIP xmas reel: out of season" in out, (posted, out)
+            assert "hold" not in json.loads(m.SCHEDULE.read_text())[0]              # a dry run writes nothing
+            m.SCHEDULE.write_text(json.dumps(rows[:1]))                             # a real run retires it, once
+            posted, out = run(tmp, dry_run=False)
+            assert not posted and "SKIP xmas" in out and json.loads(m.SCHEDULE.read_text())[0]["hold"] is True
+            posted, out = run(tmp, dry_run=False)
+            assert not posted and "xmas" not in out, out
+    finally:
+        for n, v in saved.items():
+            setattr(m, n, v)
+
+
+def test_shift_ignores_and_retires_out_of_season_reels():
+    """An out-of-season row neither sets the outage shift nor moves with it; a seasonal row the shift can't land in
+    season is retired (held) at once (DIAGNOSIS 8 Dec: a dead Christmas row at the head of the queue made --auto shift
+    the whole queue by 9+ days at the next outage)."""
+    import contextlib
+    import importlib.util
+    import io
+    import tempfile
+    from datetime import datetime, timedelta, timezone
+    spec = importlib.util.spec_from_file_location("shift_queue", ROOT / "tools" / "shift_queue.py")
+    sq = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sq)
+    z = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    rows = [{"entry": "dead", "kind": "reel", "not_before": "2000-01-05T20:00:00Z", "post_by": "1999-12-23"},
+            {"entry": "live", "kind": "reel", "not_before": z(now - timedelta(hours=1))},
+            {"entry": "late", "kind": "reel", "not_before": z(now + timedelta(days=3)),
+             "post_by": (now - timedelta(days=1)).date().isoformat()}]   # in season today (grace), but no slot left
+    with tempfile.TemporaryDirectory() as tmp:
+        sq.CONTENT = Path(tmp)
+        for name, obj in (("schedule.json", rows), ("published.json", []), ("comments.json", [])):
+            (sq.CONTENT / name).write_text(json.dumps(obj))
+        argv, sys.argv = sys.argv, ["shift_queue.py", "--auto", "--apply"]
+        out = io.StringIO()
+        try:
             with contextlib.redirect_stdout(out):
-                m.cmd_next(types.SimpleNamespace(asap=True, gap_hours=5, max=1, dry_run=True, base_url="x"))
+                sq.main()
         finally:
-            for n, v in saved.items():
-                setattr(m, n, v)
-    assert posted == ["plain"], (posted, out.getvalue())
-    assert "SKIP xmas reel: past its post-by date" in out.getvalue()
+            sys.argv = argv
+        got = {r["entry"]: r for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
+    assert "behind by 1 day(s)" in out.getvalue(), out.getvalue()          # measured from 'live', not from 'dead'
+    assert got["dead"]["not_before"] == "2000-01-05T20:00:00Z" and "hold" not in got["dead"]
+    assert got["live"]["not_before"] == z(now - timedelta(hours=1) + timedelta(days=1))
+    assert got["late"].get("hold") is True and "out of season" in got["late"]["note"], got["late"]
 
 
 def test_proxy_auth_never_sends_a_token():
@@ -230,6 +277,7 @@ def test_proxy_auth_never_sends_a_token():
 if __name__ == "__main__":
     test_proxy_auth_never_sends_a_token()
     test_out_of_season_reels_never_post()
+    test_shift_ignores_and_retires_out_of_season_reels()
     test_christmas_reels_have_post_by()
     test_seasonal_swaps_one_a_day()
     test_pointer_comments_wait()

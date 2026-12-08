@@ -14,10 +14,13 @@ teaser changed must be re-rendered and checked before it posts (check_item repor
 import argparse
 import json
 import re
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from atlas.season import expiry, out_of_season  # noqa: E402
 CONTENT = ROOT / "content"
 CONTENT_FILES = ["launch.json", "names.json", "sequels.json", "charted.json"]
 TEASER = re.compile(r"^Part two, (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday):")
@@ -45,7 +48,8 @@ def main():
     if a.auto:
         now = datetime.now(timezone.utc)
         floating = [_iso(r["not_before"]) for r in schedule if r["kind"] == "reel" and (r["entry"], r["kind"]) not in done
-                    and r.get("not_before") and not r.get("fixed_date") and not (r.get("hold") and _iso(r["not_before"]) < now)]
+                    and r.get("not_before") and not r.get("fixed_date") and not (r.get("hold") and _iso(r["not_before"]) < now)
+                    and not out_of_season(r, now)]   # a dead Christmas row must not set the shift (DIAGNOSIS 8 Dec)
         first = min(floating)
         days = 0
         while first + timedelta(days=days) < now + timedelta(minutes=30):
@@ -65,6 +69,8 @@ def main():
             continue
         if row.get("hold") and _iso(row["not_before"]) < now:     # a row parked long ago (008's process cut), not a
             continue                                               # new Reel held until it is checked: leave it be
+        if out_of_season(row, now):                                # it will never post (atlas/season.py)
+            continue
         old = row["not_before"]
         row["not_before"] = _z(_iso(old) + delta)
         new_slot[row["entry"]] = _iso(row["not_before"])
@@ -89,8 +95,14 @@ def main():
         swaps = [r for r in moved if not r.get("post_by") and r["not_before"][:10] <= row["post_by"]
                  and r["not_before"] < row["not_before"]]
         if not swaps:
-            print(f"  WARNING: {row['entry']} must post by {row['post_by']} and no ordinary Reel is early enough to swap with; "
-                  "`next` will skip it (out of season), leaving its slot empty")
+            if _iso(row["not_before"]).date() > expiry(row):
+                row["hold"] = True                                 # retired: it can't post in season, so it never posts
+                row["note"] = f"out of season: no slot by post_by {row['post_by']} after the {a.days}-day shift; never posted"
+                print(f"  WARNING: {row['entry']} must post by {row['post_by']} and no ordinary Reel is early enough to swap "
+                      "with; retired (held, out of season), its slot stays empty")
+            else:
+                print(f"  WARNING: {row['entry']} must post by {row['post_by']} and no ordinary Reel is early enough to swap "
+                      f"with; it posts late at {row['not_before']}, still in season (atlas/season.py)")
             continue
         free_day = [r for r in swaps if r["not_before"][:10] not in taken]
         other = max(free_day or swaps, key=lambda r: r["not_before"])

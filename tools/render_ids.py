@@ -8,12 +8,14 @@ Same job as `python -m atlas prepare`, but for chosen ids. Logs 'done: <id>' or 
 """
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from atlas.__main__ import CONTENT_FILES, LOG, OUT, SCHEDULE, _find, _group, _prepare_job, check_item, content_entries, slug  # noqa: E402
+from atlas.season import out_of_season  # noqa: E402
 
 
 def main():
@@ -25,7 +27,8 @@ def main():
         done = {(x["entry"], x["kind"]) for x in json.loads(LOG.read_text())}
         n = 0
         for r in json.loads(SCHEDULE.read_text()):
-            if r["kind"] != "reel" or (r["entry"], "reel") in done or r["entry"] not in entries:
+            if (r["kind"] != "reel" or (r["entry"], "reel") in done or r["entry"] not in entries
+                    or out_of_season(r, datetime.now(timezone.utc))):     # never posts (DIAGNOSIS 8 Dec)
                 continue
             problem = check_item(r, _find(r), entries)
             if problem:
