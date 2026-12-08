@@ -49,7 +49,7 @@ def main():
         now = datetime.now(timezone.utc)
         floating = [_iso(r["not_before"]) for r in schedule if r["kind"] == "reel" and (r["entry"], r["kind"]) not in done
                     and r.get("not_before") and not r.get("fixed_date") and not (r.get("hold") and _iso(r["not_before"]) < now)
-                    and not out_of_season(r, now)]   # a dead Christmas row must not set the shift (DIAGNOSIS 8 Dec)
+                    and not out_of_season(r, now) and not r.get("retired")]   # a dead Christmas row must not set the shift (8 Dec)
         first = min(floating)
         days = 0
         while first + timedelta(days=days) < now + timedelta(minutes=30):
@@ -69,7 +69,11 @@ def main():
             continue
         if row.get("hold") and _iso(row["not_before"]) < now:     # a row parked long ago (008's process cut), not a
             continue                                               # new Reel held until it is checked: leave it be
-        if out_of_season(row, now):                                # it will never post (atlas/season.py)
+        if row.get("retired"):                                     # retired out of season earlier: never moves again
+            continue
+        if out_of_season(row, now):                                # it will never post (atlas/season.py): retire it
+            row.update(hold=True, retired=True, note=f"out of season: post_by {row['post_by']} passed before the shift; never posted")
+            print(f"{row['entry']:5} out of season (post by {row['post_by']}): retired, never posts")
             continue
         old = row["not_before"]
         row["not_before"] = _z(_iso(old) + delta)
@@ -96,7 +100,7 @@ def main():
                  and r["not_before"] < row["not_before"]]
         if not swaps:
             if _iso(row["not_before"]).date() > expiry(row):
-                row["hold"] = True                                 # retired: it can't post in season, so it never posts
+                row["hold"] = row["retired"] = True                # it can't post in season, so it never posts
                 row["note"] = f"out of season: no slot by post_by {row['post_by']} after the {a.days}-day shift; never posted"
                 print(f"  WARNING: {row['entry']} must post by {row['post_by']} and no ordinary Reel is early enough to swap "
                       "with; retired (held, out of season), its slot stays empty")

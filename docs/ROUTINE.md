@@ -62,8 +62,8 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    calling request_credential for `graph.instagram.com` (a secure form; the value never reaches the chat).
 2. **API hold.** If `content/API_HOLD` exists and its `until` is in the future, make no API calls this run (skip
    steps 4-6). Once it has expired, delete it and try once.
-3. **Render and check.** `python3 tools/render_ids.py --list` lists every unposted Reel, held ones included, whose
-   output is stale or missing. Render chosen ids with `python3 tools/render_ids.py ID...`; it skips fresh ones.
+3. **Render and check.** `python3 tools/render_ids.py --list` lists every unposted Reel, held ones included (out-of-season
+   ones aside), whose output is stale or missing. Render chosen ids with `python3 tools/render_ids.py ID...`; it skips fresh ones.
    That takes about 9 minutes a Reel, or about 10 each with two running in parallel on 4 CPUs.
    Don't use `python -m atlas prepare`: it picks rows by their old `day` numbers, so it would render the whole
    queue, and it skips held rows.
@@ -87,8 +87,8 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
      before its `post_by` date, one seasonal Reel a day where the days allow. Then run it with `--apply`, and commit and push before posting. Re-render and check
      the teasers it lists ("Would need re-renders") at least 6 h before each one's own slot; until then `next`
      skips them as stale. A seasonal Reel may post up to a day after its `post_by` (atlas/season.py); after that it
-     never posts. The shift retires one it can't land in time (WARNING, held with an "out of season" note), `next`
-     retires any that slips past (one SKIP line), and neither the shift nor a name request moves one (8 Dec).
+     never posts. The shift retires one it can't land in time and names any already past (held, `retired`, with an
+     "out of season" note), `next` retires any that slips past (one SKIP line), and nothing moves a retired row (8 Dec).
      Its slot stays empty; commit the retired row like any change.
    - On any block error (code 368, or 200 with subcode 2207051), stop posting, go back to one a day and log it in
      DIAGNOSIS. A one-off container ERROR, while the file is serving correctly, may be retried once.
@@ -106,8 +106,8 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    - Then run `python -m atlas inbox --chart --no-reel`. For each `new` request, it writes a template entry to
      content/charted.json, with `discovered_by` set so the Reel scores as its own format, "request", outside the
      tests. It also makes `output/requests/<id>-<name>` without a Reel and queues the row HELD at the first slot
-     at least 24 h away. The queue behind moves one slot later, while fixed nights and teased pairs keep their
-     dates. Don't queue it again.
+     at least 24 h away. The queue behind moves one slot later, while fixed nights, seasonal Reels and teased pairs
+     keep their dates. Don't queue it again.
    - Then replace that template entry, keeping its `id`, `name` and `discovered_by`, with a hand-written voiced E
      name planet written as for a batch: a writer and a stranger judge, previewed with `tools/short_preview.py`.
      Ear-check that the narrator says the name right; if it doesn't, keep the template.

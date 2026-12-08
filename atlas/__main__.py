@@ -607,7 +607,7 @@ def cmd_next(a):
         if out_of_season(item, now):                    # never posts; retired (held) so the shift, the request
             print(f"SKIP {item['entry']} {item['kind']}: out of season (post by {item['post_by']}); retired, never posted")
             if not a.dry_run:                           # queue and the next run all leave it alone
-                item["hold"] = True
+                item["hold"] = item["retired"] = True
                 item["note"] = f"out of season: missed post_by {item['post_by']}; retired {now:%Y-%m-%d}, never posted"
                 SCHEDULE.write_text(json.dumps(schedule, indent=1, ensure_ascii=False) + "\n")
             continue

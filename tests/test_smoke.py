@@ -212,9 +212,23 @@ def test_shift_ignores_and_retires_out_of_season_reels():
             sys.argv = argv
         got = {r["entry"]: r for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
     assert "behind by 1 day(s)" in out.getvalue(), out.getvalue()          # measured from 'live', not from 'dead'
-    assert got["dead"]["not_before"] == "2000-01-05T20:00:00Z" and "hold" not in got["dead"]
+    assert "dead  out of season (post by 1999-12-23): retired" in out.getvalue(), out.getvalue()   # named in the dry run
+    assert got["dead"]["not_before"] == "2000-01-05T20:00:00Z" and got["dead"]["retired"] is True
     assert got["live"]["not_before"] == z(now - timedelta(hours=1) + timedelta(days=1))
-    assert got["late"].get("hold") is True and "out of season" in got["late"]["note"], got["late"]
+    assert got["late"].get("retired") is True and "out of season" in got["late"]["note"], got["late"]
+    with tempfile.TemporaryDirectory() as tmp:                             # a later shift leaves a retired row alone
+        sq.CONTENT = Path(tmp)
+        for name, obj in (("schedule.json", list(got.values())), ("published.json", []), ("comments.json", [])):
+            (sq.CONTENT / name).write_text(json.dumps(obj))
+        argv, sys.argv = sys.argv, ["shift_queue.py", "--days", "1", "--apply"]
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                sq.main()
+        finally:
+            sys.argv = argv
+        again = {r["entry"]: r for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
+    assert again["late"]["not_before"] == got["late"]["not_before"] and "late" not in out.getvalue(), out.getvalue()
 
 
 def test_proxy_auth_never_sends_a_token():
