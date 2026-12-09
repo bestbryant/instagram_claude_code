@@ -109,7 +109,9 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
      content/charted.json, with `discovered_by` set so the Reel scores as its own format, "request", outside the
      tests. It also makes `output/requests/<id>-<name>` without a Reel and queues the row HELD at the first slot
      at least 24 h away. The queue behind moves one slot later, while fixed nights, seasonal Reels and teased pairs
-     keep their dates. Don't queue it again.
+     keep their dates. Don't queue it again. Then run `python3 tools/shift_queue.py --days 0` (it moves nothing):
+     if it names a "next stop" the move broke, run it again with `--apply` and re-render and check what it lists,
+     like the request itself (9 Dec: a request after the outage shift would have left Eve naming Joy 42 h early).
    - Then replace that template entry, keeping its `id`, `name` and `discovered_by`, with a hand-written voiced E
      name planet written as for a batch: a writer and a stranger judge, previewed with `tools/short_preview.py`.
      Ear-check that the narrator says the name right; if it doesn't, keep the template.

@@ -159,7 +159,9 @@ def test_seasonal_swaps_keep_next_stops():
                 {"id": "lode", "name": "Lode", "short": short()}]
     with tempfile.TemporaryDirectory() as tmp:
         sq.CONTENT = Path(tmp)
-        for name, obj in (("schedule.json", rows), ("published.json", []), ("comments.json", []), ("launch.json", entries)):
+        files = (("schedule.json", rows), ("published.json", []), ("comments.json", []), ("launch.json", entries[:9] + entries[10:]),
+                 ("halloween.json", entries[9:10]))              # a planet in any content file counts (review, 9 Dec)
+        for name, obj in files:
             (sq.CONTENT / name).write_text(json.dumps(obj))
         argv, sys.argv = sys.argv, ["shift_queue.py", "--days", "0", "--apply"]
         out = io.StringIO()
@@ -169,7 +171,7 @@ def test_seasonal_swaps_keep_next_stops():
         finally:
             sys.argv = argv
         got = {r["entry"]: r["not_before"] for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
-        shorts = {e["id"]: e["short"] for e in json.loads((sq.CONTENT / "launch.json").read_text())}
+        shorts = {e["id"]: e["short"] for f in ("launch.json", "halloween.json") for e in json.loads((sq.CONTENT / f).read_text())}
     assert got["lode"] == f"{day(4)}T14:00:00Z" and got["s"] == f"{day(3)}T14:00:00Z", got   # free slots, not the chain
     assert all(got[f"c{d}"] == f"{day(d)}T20:00:00Z" for d in range(5)), got
     assert all(shorts[f"c{d}"]["next"]["name"] == f"C{d + 1}" for d in range(4)), shorts         # 24 h apart: kept

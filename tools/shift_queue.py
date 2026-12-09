@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from atlas.season import expiry, out_of_season  # noqa: E402
 CONTENT = ROOT / "content"
-CONTENT_FILES = ["launch.json", "names.json", "sequels.json", "charted.json"]
+CONTENT_FILES = ["launch.json", "halloween.json", "names.json", "sequels.json", "charted.json"]   # as atlas/__main__.py
 TEASER = re.compile(r"^Part two, (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday):")
 
 
