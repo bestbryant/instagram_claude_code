@@ -110,12 +110,14 @@ def test_seasonal_swaps_one_a_day():
     import importlib.util
     import io
     import tempfile
+    from datetime import date, timedelta
     spec = importlib.util.spec_from_file_location("shift_queue", ROOT / "tools" / "shift_queue.py")
     sq = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sq)
-    slots = [f"2026-12-{d}T{h}:00:00Z" for d in range(19, 24) for h in ("14", "20")]
+    day = lambda n: (date.today() + timedelta(days=10 + n)).isoformat()    # always in season (a fixed date retires)
+    slots = [f"{day(d)}T{h}:00:00Z" for d in range(5) for h in ("14", "20")]
     rows = [{"entry": f"o{i}", "kind": "reel", "not_before": s} for i, s in enumerate(slots)]
-    rows += [{"entry": f"s{i}", "kind": "reel", "not_before": f"2026-12-{24 + 2 * i}T14:00:00Z", "post_by": "2026-12-23"}
+    rows += [{"entry": f"s{i}", "kind": "reel", "not_before": f"{day(5 + 2 * i)}T14:00:00Z", "post_by": day(4)}
              for i in range(3)]
     with tempfile.TemporaryDirectory() as tmp:
         sq.CONTENT = Path(tmp)
@@ -128,8 +130,51 @@ def test_seasonal_swaps_one_a_day():
         finally:
             sys.argv = argv
         got = {r["entry"]: r["not_before"] for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
-    assert [got[f"s{i}"] for i in range(3)] == ["2026-12-21T20:00:00Z", "2026-12-22T20:00:00Z", "2026-12-23T20:00:00Z"], got
-    assert sorted(got.values()) == sorted(slots + [f"2026-12-{24 + 2 * i}T14:00:00Z" for i in range(3)])
+    assert [got[f"s{i}"] for i in range(3)] == [f"{day(2)}T20:00:00Z", f"{day(3)}T20:00:00Z", f"{day(4)}T20:00:00Z"], got
+    assert sorted(got.values()) == sorted(slots + [f"{day(5 + 2 * i)}T14:00:00Z" for i in range(3)])
+
+
+def test_seasonal_swaps_keep_next_stops():
+    """A seasonal swap takes a partner outside every 'Next stop' chain, and an end card whose next stop no longer
+    posts after it within a day drops it for its dedication and is re-rendered (DIAGNOSIS 9 Dec: the chain-blind swap
+    left Elsewhere promising Eve, 'Christmas here is always tomorrow', on 4 Jan, after Eve had posted)."""
+    import contextlib
+    import importlib.util
+    import io
+    import tempfile
+    from datetime import date, timedelta
+    spec = importlib.util.spec_from_file_location("shift_queue", ROOT / "tools" / "shift_queue.py")
+    sq = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sq)
+    day = lambda n: (date.today() + timedelta(days=10 + n)).isoformat()
+    short = lambda nxt=None: {"beats": [], "end_kicker": "For someone.", **({"next": {"name": nxt, "line": "x"}} if nxt else {})}
+    rows = [{"entry": f"f{d}", "kind": "reel", "not_before": f"{day(d)}T14:00:00Z"} for d in range(5)]   # free
+    rows += [{"entry": f"c{d}", "kind": "reel", "not_before": f"{day(d)}T20:00:00Z"} for d in range(5)]  # a chain
+    rows += [{"entry": "s", "kind": "reel", "not_before": f"{day(6)}T14:00:00Z", "post_by": day(4)},
+             {"entry": "k", "kind": "reel", "not_before": f"{day(7)}T14:00:00Z"},          # Kess, whose next stop is Lode
+             {"entry": "lode", "kind": "reel", "not_before": f"{day(7)}T20:00:00Z", "post_by": day(4)}]
+    entries = [{"id": f"f{d}", "name": f"F{d}", "short": short()} for d in range(5)]
+    entries += [{"id": f"c{d}", "name": f"C{d}", "short": short(f"C{d + 1}" if d < 4 else None)} for d in range(5)]
+    entries += [{"id": "s", "name": "S", "short": short()}, {"id": "k", "name": "K", "short": short("Lode")},
+                {"id": "lode", "name": "Lode", "short": short()}]
+    with tempfile.TemporaryDirectory() as tmp:
+        sq.CONTENT = Path(tmp)
+        for name, obj in (("schedule.json", rows), ("published.json", []), ("comments.json", []), ("launch.json", entries)):
+            (sq.CONTENT / name).write_text(json.dumps(obj))
+        argv, sys.argv = sys.argv, ["shift_queue.py", "--days", "0", "--apply"]
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                sq.main()
+        finally:
+            sys.argv = argv
+        got = {r["entry"]: r["not_before"] for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
+        shorts = {e["id"]: e["short"] for e in json.loads((sq.CONTENT / "launch.json").read_text())}
+    assert got["lode"] == f"{day(4)}T14:00:00Z" and got["s"] == f"{day(3)}T14:00:00Z", got   # free slots, not the chain
+    assert all(got[f"c{d}"] == f"{day(d)}T20:00:00Z" for d in range(5)), got
+    assert all(shorts[f"c{d}"]["next"]["name"] == f"C{d + 1}" for d in range(4)), shorts         # 24 h apart: kept
+    assert "next" not in shorts["k"] and shorts["k"]["end_kicker"] == "For someone.", shorts["k"]   # Lode went early
+    assert "next stop k K" in out.getvalue() and "Re-render and check: k" in out.getvalue(), out.getvalue()
 
 
 def test_out_of_season_reels_never_post():
@@ -294,6 +339,7 @@ if __name__ == "__main__":
     test_shift_ignores_and_retires_out_of_season_reels()
     test_christmas_reels_have_post_by()
     test_seasonal_swaps_one_a_day()
+    test_seasonal_swaps_keep_next_stops()
     test_pointer_comments_wait()
     test_voice_lint()
     test_request_names()

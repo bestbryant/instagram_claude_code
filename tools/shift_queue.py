@@ -10,6 +10,10 @@ held rows whose date has already passed, like a cut parked long ago; a new Reel 
 shifts post_at on every unposted comment, and re-dates each unposted part one's teaser
 (short.sign 'Part two, <Weekday>: ...') to the weekday its part two now posts. A part one whose
 teaser changed must be re-rendered and checked before it posts (check_item reports it stale).
+
+'Next stop' end cards (short.next, DIAGNOSIS 9 Dec): a seasonal swap prefers a partner no end card links to or
+from, so the journey stays intact. Any queued Reel whose next stop no longer posts after it within a day loses the
+next stop, and its own dedication (end_kicker) closes the card instead; it too is re-rendered before it posts.
 """
 import argparse
 import json
@@ -32,6 +36,15 @@ def _iso(s):
 
 def _z(d):
     return d.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+NEXT_WITHIN = timedelta(hours=24)   # 'next' tolerates one Reel between (batch 8's placement, DIAGNOSIS 22 Nov)
+
+
+def _next_stop(e):
+    """The planet a Reel's end card names as its next stop, or None (a sign-off replaces it; atlas/reel.py)."""
+    sh = e.get("short") or {}
+    return None if sh.get("sign") else (sh.get("next") or {}).get("name")
 
 
 def main():
@@ -87,6 +100,14 @@ def main():
     # one seasonal Reel a day where possible (4 Dec): taking the latest slots crowded four Christmas Reels into the
     # last two days, with no slack for a lost day and each one's first 48 h on Christmas Eve or Day; the latest-dated
     # goes first, so the swapped ones keep their order
+    files = {CONTENT / f: json.loads((CONTENT / f).read_text()) for f in CONTENT_FILES if (CONTENT / f).exists()}
+    entries = {e["id"]: e for es in files.values() for e in es}
+    parked = lambda r: r.get("hold") and _iso(r["not_before"]) < now          # never posts on its slot (see above)
+    queued = [r for r in schedule if r["kind"] == "reel" and (r["entry"], r["kind"]) not in done and r.get("not_before")
+              and not r.get("retired") and not parked(r) and r["entry"] in entries]
+    named = {_next_stop(entries[r["entry"]]) for r in queued}
+    # a Reel in a 'Next stop' chain: its end card names the next planet, or the one before names it (9 Dec)
+    in_chain = {r["entry"] for r in queued if _next_stop(entries[r["entry"]]) or entries[r["entry"]].get("name") in named}
     part_ones = {tuple(r["after"]) for r in schedule if r.get("after")}
     moved = [r for r in schedule if r["kind"] == "reel" and (r["entry"], r["kind"]) not in done and r.get("not_before")
              and not r.get("fixed_date") and not r.get("after") and (r["entry"], r["kind"]) not in part_ones
@@ -108,8 +129,11 @@ def main():
                 print(f"  WARNING: {row['entry']} must post by {row['post_by']} and no ordinary Reel is early enough to swap "
                       f"with; it posts late at {row['not_before']}, still in season (atlas/season.py)")
             continue
+        # first choice: a free day and a partner outside every 'Next stop' chain, so no end card breaks (9 Dec: the
+        # chain-blind swap broke five, among them Elsewhere promising Eve, 'Christmas here is always tomorrow', on 4 Jan)
         free_day = [r for r in swaps if r["not_before"][:10] not in taken]
-        other = max(free_day or swaps, key=lambda r: r["not_before"])
+        loose = lambda rs: [r for r in rs if r["entry"] not in in_chain]
+        other = max(loose(free_day) or free_day or loose(swaps) or swaps, key=lambda r: r["not_before"])
         taken.add(other["not_before"][:10])
         print(f"  seasonal: {row['entry']} {row['not_before']} <-> {other['entry']} {other['not_before']} (post by {row['post_by']})")
         row["not_before"], other["not_before"] = other["not_before"], row["not_before"]
@@ -125,13 +149,8 @@ def main():
 
     rerender = []
     changed_files = {}
-    for f in CONTENT_FILES:
-        path = CONTENT / f
-        if not path.exists():
-            continue
-        entries = json.loads(path.read_text())
-        dirty = False
-        for e in entries:
+    for path, file_entries in files.items():
+        for e in file_entries:
             sign = (e.get("short") or {}).get("sign") or ""
             m = TEASER.match(sign)
             if not m or e["id"] not in new_slot or f"{e['id']}b" not in new_slot:
@@ -139,11 +158,32 @@ def main():
             day = new_slot[f"{e['id']}b"].strftime("%A")
             if day != m.group(1):
                 e["short"]["sign"] = sign.replace(m.group(1), day, 1)
-                dirty = True
+                changed_files[path] = file_entries
                 rerender.append(e["id"])
                 print(f"teaser {e['id']}: '{sign}' -> '{e['short']['sign']}'")
-        if dirty:
-            changed_files[path] = entries
+
+    # 'Next stop' end cards, checked on the final order: the named planet must post after this Reel, within a day.
+    # One that doesn't (swapped away, retired, or already posted) comes off the card, and the Reel's own dedication
+    # (end_kicker) closes it instead, so no end card promises a planet that isn't coming (9 Dec)
+    queued = [r for r in schedule if r["kind"] == "reel" and (r["entry"], r["kind"]) not in done and r.get("not_before")
+              and not r.get("retired") and not parked(r) and r["entry"] in entries]
+    slots = {}
+    for r in queued:
+        slots.setdefault(entries[r["entry"]].get("name"), []).append(_iso(r["not_before"]))
+    for r in sorted(queued, key=lambda r: r["not_before"]):
+        e = entries[r["entry"]]
+        stop = _next_stop(e)
+        if not stop:
+            continue
+        t = _iso(r["not_before"])
+        if any(t < s <= t + NEXT_WITHIN for s in slots.get(stop, [])):
+            continue
+        when = ", ".join(_z(s) for s in sorted(slots.get(stop, []))) or "never (posted, retired or not queued)"
+        print(f"next stop {r['entry']} {e.get('name')} at {r['not_before']} names {stop}, which posts {when}: the end card "
+              f"drops it for its dedication ('{(e.get('short') or {}).get('end_kicker', '')}')")
+        e["short"].pop("next")
+        changed_files.update({p: es for p, es in files.items() if any(x is e for x in es)})
+        rerender.append(r["entry"])
 
     if a.apply:
         dump = lambda obj, ind: json.dumps(obj, indent=ind, ensure_ascii=False) + "\n"

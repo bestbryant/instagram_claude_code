@@ -89,7 +89,9 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
      skips them as stale. A seasonal Reel may post up to a day after its `post_by` (atlas/season.py); after that it
      never posts. The shift retires one it can't land in time and names any already past (held, `retired`, with an
      "out of season" note), `next` retires any that slips past (one SKIP line), and nothing moves a retired row (8 Dec).
-     Its slot stays empty; commit the retired row like any change.
+     Its slot stays empty; commit the retired row like any change. A seasonal swap takes a partner outside every
+     "Next stop" chain where it can, and any end card whose next stop no longer posts after it within a day loses it
+     (its dedication closes the card) and is listed for re-render the same way (9 Dec).
    - On any block error (code 368, or 200 with subcode 2207051), stop posting, go back to one a day and log it in
      DIAGNOSIS. A one-off container ERROR, while the file is serving correctly, may be retried once.
    - A dated promise ("Part two, <day>") must be kept. If part two isn't rendered and checked 6 h before its
@@ -166,10 +168,11 @@ within seconds, so no new session is needed: the session already running the rou
    - Any other 190 (expired, invalidated, wrong app) means the secret arrived but the token is bad: delete
      auth_mode.json and ask the owner for a fresh token at once with request_credential. Never quote the token.
 2. Run `python3 tools/shift_queue.py --auto`, read the dry run, then run it again with `--apply`. Commit and
-   push before the next slot, or the shift has to move one more day. The teasers it names ("Would need
-   re-renders") don't hold up the first post: `next` refuses a re-dated teaser until it is re-rendered ("stale:
-   content changed since it was rendered"). Re-render and check each one (`tools/render_ids.py`, then
-   `tools/qa_reel.py`) at least 6 h before its own slot (DIAGNOSIS 3 Dec).
+   push before the next slot, or the shift has to move one more day. The Reels it names ("Would need
+   re-renders": re-dated teasers, and end cards that lost a broken next stop) don't hold up the first post:
+   `next` refuses each one until it is re-rendered ("stale: content changed since it was rendered"). Re-render
+   and check each one (`tools/render_ids.py`, then `tools/qa_reel.py`) at least 6 h before its own slot
+   (DIAGNOSIS 3 Dec, 9 Dec).
 3. Change the hourly task's stored prompt (update_trigger on trig_01EWxa1i8G49fZoBaeGVPSiz) to "Hourly run:
    pull, then follow docs/ROUTINE.md." Its old wording names a scratch folder that no longer exists.
 4. Remove the Urgent item from docs/OWNER_TODO.md, log the handover in DIAGNOSIS, and tell the owner in one line.
