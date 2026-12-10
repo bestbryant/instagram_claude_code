@@ -278,6 +278,48 @@ def test_shift_ignores_and_retires_out_of_season_reels():
     assert again["late"]["not_before"] == got["late"]["not_before"] and "late" not in out.getvalue(), out.getvalue()
 
 
+def test_shift_as_of_projects_without_writing():
+    """--as-of runs the outage shift as if the token came back later (DIAGNOSIS 10 Dec: from 21 Dec the Christmas Reels
+    start to retire). It must use that time for the shift and the season, never write, and refuse --apply."""
+    import contextlib
+    import importlib.util
+    import io
+    import tempfile
+    from datetime import datetime, timedelta, timezone
+    spec = importlib.util.spec_from_file_location("shift_queue", ROOT / "tools" / "shift_queue.py")
+    sq = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sq)
+    z = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    rows = [{"entry": "live", "kind": "reel", "not_before": z(now + timedelta(hours=2))},
+            {"entry": "xmas", "kind": "reel", "not_before": z(now + timedelta(days=1, hours=2)),
+             "post_by": (now + timedelta(days=3)).date().isoformat()}]
+    later = z(now + timedelta(days=10))
+    with tempfile.TemporaryDirectory() as tmp:
+        sq.CONTENT = Path(tmp)
+        for name, obj in (("schedule.json", rows), ("published.json", []), ("comments.json", [])):
+            (sq.CONTENT / name).write_text(json.dumps(obj))
+        before = (sq.CONTENT / "schedule.json").read_text()
+        argv, out = sys.argv, io.StringIO()
+        try:
+            sys.argv = ["shift_queue.py", "--auto", "--as-of", later]
+            with contextlib.redirect_stdout(out):
+                sq.main()
+            sys.argv = ["shift_queue.py", "--auto", "--as-of", later, "--apply"]
+            with contextlib.redirect_stderr(io.StringIO()):
+                try:
+                    sq.main()
+                    raise AssertionError("--as-of with --apply must be refused")
+                except SystemExit:
+                    pass
+        finally:
+            sys.argv = argv
+        after = (sq.CONTENT / "schedule.json").read_text()
+    assert "behind by 10 day(s)" in out.getvalue(), out.getvalue()          # the shift is measured from --as-of
+    assert "xmas  out of season (post by" in out.getvalue(), out.getvalue()  # and so is the season
+    assert after == before                                                 # a projection never writes
+
+
 def test_proxy_auth_never_sends_a_token():
     """Proxy mode (the token is a network secret the session's proxy adds): requests carry the placeholder header and
     no access_token parameter, since a parameter would override the header. A token in the environment wins."""
@@ -339,6 +381,7 @@ if __name__ == "__main__":
     test_proxy_auth_never_sends_a_token()
     test_out_of_season_reels_never_post()
     test_shift_ignores_and_retires_out_of_season_reels()
+    test_shift_as_of_projects_without_writing()
     test_christmas_reels_have_post_by()
     test_seasonal_swaps_one_a_day()
     test_seasonal_swaps_keep_next_stops()

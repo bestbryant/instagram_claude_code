@@ -2,6 +2,31 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-10 daily review (12:15 UTC): day twenty-three without the token; the Christmas deadline is 20 Dec, and each review now names it
+
+- **Numbers:** about 550 h since Lull (17 Nov 14:11 UTC), the last post; 45 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message (scan of the transcript since 16 Nov: 0). `tools/token_asks.py`: 21 forms in all, the latest 9 Dec 12:24, all closed unanswered, none refused.
+- **Restarts:** every hourly run from 9 Dec 16:07 to today's 12:07 started on a fresh container (uptime 7-66 s). Each time the narrator and transcriber imported, the voice cache was there, the smoke tests passed and 0 Reels needed rendering. The repo stayed clean at 4fa0e0f.
+- **Shift (dry run):** 22 days, exactly as yesterday's entry predicted. The next slot is today 20:00 (076). Christmas: Eve 16 Dec 14:00, Noel 17 Dec, June 18 Dec, Crumb 19 Dec, Lode 23 Dec (all 14:00). Re-renders: the 018 and 046 teasers, plus Eve, Elsewhere and Kess, whose next stops come off. Nothing applied.
+- **Finding 1, the deadline:** I ran the dry run as if each later day were today, 11 to 24 Dec at 12:15. Up to 20 Dec all five Christmas Reels post by 23 Dec, no end card breaks (each broken next stop is dropped for its dedication), and the teasers are re-dated. From 21 Dec the queue runs out of ordinary Reels early enough to swap with. The 20:00 slots on 22 and 23 Dec belong to Brumm's teased pair, which never swaps. So the Reels retire:
+  - 21 Dec: Noel and Eve retire.
+  - 22 Dec: June retires as well.
+  - 23 Dec: only Lode posts.
+  - 24 Dec: all five retire.
+  - The exact cutoff is 20 Dec 19:30 UTC. After that the shift is 33 days, not 32.
+  - This is the limit the 4 Dec entry gave ("a token back by about 20 Dec"), now pinned to an hour.
+  - Which Reels survive a short window is loop order (latest first), not a judgement. I left it that way (Finding 2).
+- **Finding 2, no date machinery for Will:** a scan of every unposted Reel's on-screen text and caption found one date-bound line without `post_by`: Will (038), "After New Year's Eve, everyone slept in."
+  - On 2 Dec I judged it a passing mention. The new question was whether to aim it at 1 Jan.
+  - Our own data says no. The three Halloween Reels, posted 29-31 Oct, reached 150, 259 and 183. Undated Reels on the same days reached 1,044 (Fond) and 1,141 (Hush).
+  - Posting on the date didn't lift reach (n=3). It doesn't justify new code. The same holds for choosing which Christmas Reels survive.
+- **Change (tools/shift_queue.py):** `--as-of <UTC time>` runs the shift as if it were that moment, for both the outage length and the season. It's for projections only, and refuses `--apply`.
+  - Without the flag, output is byte-identical to the old tool (`--auto`, and `--days` 0, 5, 22, 30).
+  - It reproduces the scratch harness exactly on 11, 18, 20, 21, 22, 23 and 24 Dec.
+  - New smoke test test_shift_as_of_projects_without_writing: the projection uses the given time, writes nothing, and `--apply` is refused. It fails on the old tool and on a copy that ignores the flag. All smoke tests pass.
+- **Change (ROUTINE):** while a seasonal Reel is queued, each blocked review projects the outage forward and names the last good day in the push and in the owner's line. The 6-9 Dec pushes went unanswered, and a date the owner can act on is the one thing they didn't say.
+- **Push:** today's: "Atlas: no posts since 17 Nov, token missing. Add it by 20 Dec and all 5 Christmas Reels still post: environment menu in session title bar > Edit > Network secrets, host graph.instagram.com". Result: "Mobile push requested." Order today: the push, this entry, the commit, the owner's line, and the form last (9 Dec's form went out before the line).
+- **How we'll know:** if the token comes back before 20 Dec 19:30 UTC, the `--apply` output swaps all five Christmas Reels in by 23 Dec, and all five post by then. Each review re-runs the projection, so a change to the queue that moves the deadline (a request, a new Reel) shows up the same day.
+
 ## 2026-12-09 daily review (12:15 UTC): day twenty-two without the token; the Christmas swaps no longer break "Next stop" end cards
 
 - **Numbers:** about 526 h since Lull (17 Nov 14:11 UTC), the last post; 43 slots missed counting today's 14:00. No network secret, no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message: 28 user-role entries since the 8 Dec review, all triggers and system notices; the transcript (from 15 Nov 20:10) holds none from the owner. `tools/token_asks.py`: 20 forms in all, the latest 8 Dec 12:31, all closed unanswered, none refused.

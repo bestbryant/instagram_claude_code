@@ -47,7 +47,10 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    menu in the session title bar, Edit, Network secrets, host graph.instagram.com (6 Dec: the owner hadn't opened
    the session in three weeks, so a form alone never reached them; 7 Dec: the form closes within the hour, and a
    phone push can be read hours later, so the push never points at the form alone). Once a day only, never hourly.
-   Log its result in the review's DIAGNOSIS entry.
+   Log its result in the review's DIAGNOSIS entry. While a seasonal Reel is queued, the review also projects the
+   outage forward (`python3 tools/shift_queue.py --auto --as-of <a later day>T12:15Z`, a dry run that never writes)
+   and states the last day the token can come back with every seasonal Reel still posting; the push and the
+   owner's line name that day (10 Dec: 20 Dec for the five Christmas Reels).
    **Whether the ask happened:** run `python3 tools/token_asks.py --since <today>` (it reads this session's
    transcript on disk). Don't judge from memory: the next hourly event closes an unanswered form, and the context
    the next run resumes with leaves that request out, so a real ask looks like no ask (4-5 Dec: 13 real asks,

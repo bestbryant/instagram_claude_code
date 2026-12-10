@@ -4,6 +4,8 @@
     python3 tools/shift_queue.py --days 1 --apply    # write schedule.json, comments.json and the content files
     python3 tools/shift_queue.py --auto              # after an outage: the fewest whole days that put the next
                                                      # unposted row in the future (add --apply to write)
+    python3 tools/shift_queue.py --auto --as-of 2026-12-21T12:15Z   # dry run as if the token came back then:
+                                                     # what an outage that long costs (never with --apply)
 
 It shifts not_before on every unposted schedule row (rows marked fixed_date keep their dates, and so do
 held rows whose date has already passed, like a cut parked long ago; a new Reel held until it is checked moves),
@@ -53,13 +55,17 @@ def main():
     ap.add_argument("--auto", action="store_true", help="shift by the fewest whole days that put the next unposted row "
                     "at least 30 minutes in the future")
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--as-of", help="a dry run as if it were this UTC time (e.g. 2026-12-21T12:15Z): when seasonal "
+                    "Reels start to retire if the outage lasts that long (DIAGNOSIS 10 Dec)")
     a = ap.parse_args()
+    if a.as_of and a.apply:
+        ap.error("--as-of is for projections only; --apply always uses the real time")
+    now = _iso(a.as_of if a.as_of.endswith(("Z", "+00:00")) else a.as_of + "Z") if a.as_of else datetime.now(timezone.utc)
 
     schedule = json.loads((CONTENT / "schedule.json").read_text())
     log = json.loads((CONTENT / "published.json").read_text())
     done = {(x["entry"], x["kind"]) for x in log}
     if a.auto:
-        now = datetime.now(timezone.utc)
         floating = [_iso(r["not_before"]) for r in schedule if r["kind"] == "reel" and (r["entry"], r["kind"]) not in done
                     and r.get("not_before") and not r.get("fixed_date") and not (r.get("hold") and _iso(r["not_before"]) < now)
                     and not out_of_season(r, now) and not r.get("retired")]   # a dead Christmas row must not set the shift (8 Dec)
@@ -76,7 +82,6 @@ def main():
         ap.error("give --days N or --auto")
     delta = timedelta(days=a.days)
     new_slot = {}
-    now = datetime.now(timezone.utc)
     for row in schedule:
         if (row["entry"], row["kind"]) in done or row.get("fixed_date") or not row.get("not_before"):
             continue
