@@ -51,6 +51,10 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    outage forward (`python3 tools/shift_queue.py --auto --as-of <a later day>T12:15Z`, a dry run that never writes)
    and states the last day the token can come back with every seasonal Reel still posting; the push and the
    owner's line name that day (10 Dec: 20 Dec for the five Christmas Reels).
+   Order while blocked: write the entry; then, in one message, the owner's one-line result as text followed by the
+   push; then commit and push; then the form, alone, as the last call. The line goes out before the commit, never
+   between the commit and the form: on 9 and 10 Dec the form went straight out after the commit and the line was
+   skipped both times (`tools/token_asks.py` and the transcript show it).
    **Whether the ask happened:** run `python3 tools/token_asks.py --since <today>` (it reads this session's
    transcript on disk). Don't judge from memory: the next hourly event closes an unanswered form, and the context
    the next run resumes with leaves that request out, so a real ask looks like no ask (4-5 Dec: 13 real asks,
