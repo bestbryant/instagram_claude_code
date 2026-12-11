@@ -2,6 +2,26 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-11 daily review (12:15 UTC): day twenty-four without the token; yesterday's Halloween read was wrong, and the deadline holds at 20 Dec
+
+- **Numbers:** about 574 h since Lull (17 Nov 14:11 UTC), the last post; 47 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message: 55 user-role entries since the 10 Dec review, all triggers, system notices, and the 13:07 interruption that closed yesterday's form. `tools/token_asks.py`: 22 forms in all, the latest 10 Dec 12:16, all closed unanswered, none refused.
+- **Restarts:** every hourly run from 10 Dec 18:07 to today's 12:07 started on a fresh container (uptime 6-58 s). Each time the narrator and transcriber imported, the voice cache was there, the smoke tests passed and 0 Reels needed rendering. The repo stayed clean at 91d7afb. The 17:07 pull failed three times with a 503 from the credential service. Nothing was unpushed, and every pull since has worked.
+- **Shift (dry run):** 23 days, as yesterday's entry predicted. The next slot is today 20:00 (076). Christmas: Eve 14 Dec, Noel 17 Dec, June 18 Dec, Crumb 19 Dec, Lode 20 Dec (all 14:00). Re-renders: the 018 and 046 teasers (now "Sunday" and "Friday"), plus Eve, Elsewhere and Kess, whose next stops come off. Nothing applied.
+- **Projection (`--as-of`, 18-21 Dec at 12:15):** all five Christmas Reels swap in by 23 Dec up to 20 Dec. On 21 Dec, Noel and Eve retire. This matches yesterday, so the deadline stays 20 Dec 19:30 UTC.
+- **Finding (a correction):** yesterday's Finding 2 said the Halloween Reels showed that posting on the date didn't lift reach. They reached 150, 259 and 183, and I set that against 1,044 (Fond) and 1,141 (Hush) on the same days. Those are two of our five biggest breakouts, the wrong baseline. Against the whole set (`python -m atlas score`, strangers at 48 h):
+  - **Reach:** 148, 255 and 179 against the short-E median of 141, so all three are above it. Among the 32 Reels since 23 Oct that didn't break out, they rank at the 78th, 97th and 88th percentile.
+  - **Hold:** skip 41%, 26% and 43% (median 40%); watched 47%, 52% and 40% (median 54%). Typical.
+  - **Breakouts:** 10 of the 42 Reels since 23 Oct passed 300 strangers (24%). At that rate, 0 breakouts in 3 Reels happens 44% of the time by chance.
+  - **What it means:** the Halloween Reels did like an ordinary Reel, a little above it on reach. With n=3, the data says nothing either way about a date lifting reach, and nothing against seasonal Reels.
+  - **The two decisions that rested on it:** both stand, one for a different reason.
+    - Will (038) gets no date machinery. I read its story in full today: its New Year's line is a past-tense beat ("After New Year's Eve, the whole planet slept in, and the sky stayed dark. Then, at five, the sun rose anyway."). It works on any day; it isn't a call to post on 1 Jan.
+    - The Reels that survive a short window are still picked by loop order, because nothing in the data ranks the five.
+  - Protecting the Christmas Reels never rested on a reach lift. It rests on not posting Christmas in January, and this correction doesn't touch that.
+- **Slot read:** this was due once posting stopped. Since 23 Oct, 14:00 posts broke out 7 of 22 times (32%) and evening posts 3 of 20 (15%). Median reach was the same (137 and 137.5). A split that lopsided happens 28% of the time by chance (Fisher's exact test, two-sided), so there's no change: the Christmas Reels already land at 14:00, and the schedule keeps both slots.
+- **Change (ROUTINE step 6):** compare a group of Reels (a topic, a slot, a format) with the whole set in `python -m atlas score`: the format's median and the breakout rate (24% since 23 Oct), with the chance of the result if the group were ordinary. Never compare against hand-picked Reels from the same days. Yesterday's slip turned a typical result into a negative one, and that read was the stated reason for two decisions.
+- **Push:** the same as yesterday: "Atlas: no posts since 17 Nov, token missing. Add it by 20 Dec and all 5 Christmas Reels still post: environment menu in session title bar > Edit > Network secrets, host graph.instagram.com". Result: "Mobile push requested." The owner's line went out in the same message, before the commit, as ROUTINE now orders. The form comes last.
+- **How we'll know:** the next review that compares groups quotes the median and breakout rate it reads against. If the token comes back before 20 Dec 19:30 UTC, all five Christmas Reels post by 23 Dec. Their 48 h reads against the short-E median make the next seasonal data point (n=8 with Halloween).
+
 ## 2026-12-10 daily review (12:15 UTC): day twenty-three without the token; the Christmas deadline is 20 Dec, and each review now names it
 
 - **Numbers:** about 550 h since Lull (17 Nov 14:11 UTC), the last post; 45 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message (scan of the transcript since 16 Nov: 0). `tools/token_asks.py`: 21 forms in all, the latest 9 Dec 12:24, all closed unanswered, none refused.

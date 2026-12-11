@@ -134,6 +134,10 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    - Judge each Reel at 48 h on stranger numbers only, by format. The pass lines are: skip 60% or less; at least
      40% watched; at least 1 share or save per 100 reached. Also compare likes per 100, breakouts (past 300
      strangers) and slot.
+   - Compare a group of Reels (a topic, a slot, a format) with the whole set in `python -m atlas score`: the
+     format's median and the breakout rate (24% since 23 Oct), with the chance of the result if the group were
+     ordinary. Never compare with hand-picked Reels from the same days (10 Dec: the Halloween Reels were set against
+     two of our five biggest breakouts and called weak; against the median they were typical, DIAGNOSIS 11 Dec).
    - Follow conversion: stranger comments and name requests per 1,000 reached, per Reel. Credit follows with
      `python -m atlas follows --since <the day of the last daily review>` (it credits follows in proportion to
      each Reel's reach gain and counts a two-parter as one unit).
