@@ -135,14 +135,27 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
      40% watched; at least 1 share or save per 100 reached. Also compare likes per 100, breakouts (past 300
      strangers) and slot.
    - Compare a group of Reels (a topic, a slot, a format) with the whole set in `python -m atlas score`: the
-     format's median and the breakout rate (24% since 23 Oct), with the chance of the result if the group were
-     ordinary. Never compare with hand-picked Reels from the same days (10 Dec: the Halloween Reels were set against
+     format's median and the breakout rate (23% since 23 Oct: 9 of 39 shorts read at 40 h or more with reach 20+),
+     with the chance of the result if the group were ordinary. Never compare with hand-picked Reels from the same days (10 Dec: the Halloween Reels were set against
      two of our five biggest breakouts and called weak; against the median they were typical, DIAGNOSIS 11 Dec).
    - Follow conversion: stranger comments and name requests per 1,000 reached, per Reel. Credit follows with
      `python -m atlas follows --since <the day of the last daily review>` (it credits follows in proportion to
      each Reel's reach gain and counts a two-parter as one unit).
-   - Go back to one a day if the median 48 h stranger reach per Reel falls by a third over a week (BACKLOG
-     "Posting rate"), as well as on a block error.
+   - Go back to one a day on a block error, or if the median 48 h stranger reach of the Reels posted in the last
+     7 days falls under 90. That is a third below a fixed baseline of 135: every short posted 23 Oct-17 Nov with a
+     read at 40 h or more (n=40, median 134.5). Count every Reel with a 48 h read, low ones included, so a
+     suppressed Reel pulls the median down rather than dropping out. Because of the read lag, the window really
+     covers days -7 to -2.
+     - Until 8 Reels have a 48 h read there is no verdict, and no verdict is not a pass. That is about 5 days
+       after a return at two a day; at one a day the rule can't be read.
+     - Never compare with the week before. That rule would have fired on 10-13 Nov, when reach was ordinary: the
+       week before held a breakout cluster, and the 90 h outage had thinned it.
+     - Never compare with a median that includes recent weeks either: a slow fall drags that baseline down with
+       it (DIAGNOSIS 12 Dec).
+     - After an outage, read the first week back against the same fixed baseline.
+   - Red flag: 0 breakouts (past 300 strangers) in 14 Reels in a row with a 48 h read. At the 23% base rate that
+     happens 2.5% of the time by chance. The median can't see it, yet breakouts carry 62% of stranger reach.
+     Investigate it the same day (slot, format, account status) before changing the rate.
    - Check the red flags in BACKLOG "Operating principles" every run. If one fires, investigate it in the same
      run, log it in docs/DIAGNOSIS.md (newest first) and act.
    - **Daily review**, in the first run after 12:00 UTC:

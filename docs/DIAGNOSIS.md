@@ -2,6 +2,53 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-12 daily review (12:15 UTC): day twenty-five without the token; the fallback to one a day now reads against a fixed baseline, not the week before
+
+- **Numbers:** about 598 h since Lull (17 Nov 14:11 UTC), the last post; 49 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. There are 55 user-role entries since the 11 Dec review:
+  - 26 GitHub notices and 25 triggers;
+  - yesterday's 13:07 worker restart and the interruption that closed the form;
+  - a skill load and an ultracode notice.
+
+  `tools/token_asks.py`: 23 forms in all, the latest 11 Dec 12:12, all closed unanswered, none refused.
+- **Restarts:** every hourly run from 11 Dec 13:07 to today's 12:07 started on a fresh container (uptime 8-71 s). Each time the narrator and transcriber imported, the voice cache was there, the smoke tests passed and 0 Reels needed rendering. The repo stayed clean at 0831aa0 until today's commits.
+- **Shift (dry run):** 24 days, as predicted. The next slot is today 20:00 (076).
+  - Christmas: Eve 15 Dec, Noel 18, June 19, Crumb 20, Lode 21 (all 14:00).
+  - Teasers re-dated: 018 to "Part two, Monday", 046 to "Part two, Saturday".
+  - Re-renders: those two, plus Eve, Elsewhere and Kess.
+  - 59 Reels queued. Nothing applied.
+- **Projection (`--as-of`):** the shift keeps all five Christmas Reels by 23 Dec when run on 18, 19 or 20 Dec at 12:15, or on 20 Dec at 19:30 (32 days). At 20 Dec 20:30 it is 33 days, and Noel and Eve retire, as on 21 Dec. The deadline stays 20 Dec 19:30 UTC.
+- **Finding:** the fallback to one a day ("if the median 48 h stranger reach per Reel falls by a third over a week") compares with the week before. At the handover that week is empty. I replayed the rule over our whole history (shorts with a 48 h read and reach 20+, at each day's 12:00 review):
+  - **False fires:** it would have fired on 10, 11, 12 and 13 Nov. That week's medians were 133-139, against 217, 310.5, 647 and 217 for the week before, which held only 10, 8, 6 and 6 Reels. Reach was ordinary those days. The comparison weeks held a breakout cluster, and the 2-5 Nov outage had thinned them: 90 h, the only gap over 30 h. Nobody applied the rule then, so it cost nothing. At the handover, though, it would compare against an empty window, or against the last weeks before 17 Nov.
+  - **The floor after that outage:** it didn't move. The non-breakout median was 128 in the week before the outage and 132 in the week after (n=13 and 15; Hush part two, which never got a 48 h read, is left out).
+    - The whole weeks were 179 against 134, and the difference is breakouts: 4 of 13 against 2 of 15 (Fisher one-sided p=0.26).
+    - So there's no evidence of a re-entry dip in the floor, and nothing either way on breakouts.
+    - The first four Reels back (118-192) say little alone: 0 breakouts in 4 happens 35% of the time.
+  - **The baseline:** the lowest 7-day median in the history was 127 (15 Nov). Shorts since 23 Oct read at 40 h or more:
+    - median 135 (n=39 with reach 20+; 134.5 with Selk's 1 counted);
+    - 9 breakouts (23%);
+    - breakouts carry 62% of stranger reach.
+- **Verification:** a read-only reviewer (workflow wf_90fceb8e-2a7) recomputed every number from content/published.json and the score.
+  - **Confirmed:** the gap, the four false fires, the set median, and 0 fires for a rule against the set median. It stays 0 when that median is recomputed as of each date (116-148).
+  - **Two errors of mine:** my week before the outage counted Hush part two, which has no 48 h read (corrected above). And "the first four show no dip" overstated n=4.
+  - **Four risks, each built into the rule:**
+    - A baseline that includes recent weeks drifts down with a slow fall. A 25% fall is caught within 6 weeks 30% of the time that way, against 67% with a fixed 90. So the baseline is fixed.
+    - The median can't see lost breakouts, so a breakout-drought flag is added.
+    - The reach-20 filter would hide a suppressed Reel, so every read counts.
+    - "The set median" wasn't a number the score prints, so it is defined exactly.
+  - **Its simulation:** in random draws from our own Reels, the old rule false-fired in about a third of 4-week runs. The new one never did, and caught a full one-third fall within 6 weeks 91% of the time (median delay about 8 days, plus the read lag).
+- **Change (ROUTINE step 6, BACKLOG "Posting rate" and red flags):** go back to one a day if the median 48 h stranger reach of the last 7 days' Reels falls under 90.
+  - Every read counts, low ones included.
+  - 90 is a third below a fixed baseline of 135: shorts posted 23 Oct-17 Nov, read at 40 h or more (n=40, median 134.5).
+  - No verdict until 8 Reels have a 48 h read (about 5 days after a return at two a day), and no verdict is not a pass.
+  - Never compare with the week before, or with a median that includes recent weeks.
+  - New red flag: 0 breakouts in 14 Reels in a row. That happens 2.5% of the time by chance at 23%. It is investigated the same day, before the rate changes.
+  - ROUTINE's breakout rate is corrected from 24% to 23%, with its definition (9 of 39).
+- **Change (OWNER_TODO, 9a4359c):**
+  - The urgent item now leads with the route that works at any hour (environment menu, Edit, Network secrets), as the push has since 7 Dec. The form, open about an hour a day, comes second.
+  - The 13 Nov Selk item is gone. Selk was a one-off hold: Bramble had views within the hour, and every later Reel was distributed. The Account Status check stays on the list.
+- **Push:** the same text as yesterday: "Atlas: no posts since 17 Nov, token missing. Add it by 20 Dec and all 5 Christmas Reels still post: environment menu in session title bar > Edit > Network secrets, host graph.instagram.com". Result: "Mobile push requested." The owner's line went out in the same message, before the commit. The form comes last.
+- **How we'll know:** after the handover, the first verdict on the rate comes once 8 Reels have 48 h reads, about 5 days in, and it fires only under 90. If the token comes back before 20 Dec 19:30 UTC, all five Christmas Reels post by 23 Dec. The baseline stays 135 until a review re-derives it from at least four weeks of new reads.
+
 ## 2026-12-11 daily review (12:15 UTC): day twenty-four without the token; yesterday's Halloween read was wrong, and the deadline holds at 20 Dec
 
 - **Numbers:** about 574 h since Lull (17 Nov 14:11 UTC), the last post; 47 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message: 55 user-role entries since the 10 Dec review, all triggers, system notices, and the 13:07 interruption that closed yesterday's form. `tools/token_asks.py`: 22 forms in all, the latest 10 Dec 12:16, all closed unanswered, none refused.
