@@ -2,6 +2,51 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-13 daily review (12:15 UTC): day twenty-six without the token; the return queue confounds slot with shape, so the score now shows shape by slot and the queue stays as it is
+
+- **Numbers:** about 622 h since Lull (17 Nov 14:11 UTC), the last post; 51 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. There are 55 user-role entries since the 12 Dec review:
+  - 26 GitHub notices and 24 triggers;
+  - yesterday's 13:07 worker restart and the interruption that closed the form;
+  - a skill load and an ultracode notice.
+
+  `tools/token_asks.py`: 24 forms in all, the latest 12 Dec 12:19, all closed unanswered, none refused. Pushes: 7 (6-12 Dec), unanswered.
+- **Restarts:** every hourly run from 12 Dec 13:07 to today's 12:07 started on a fresh container (uptime 8-71 s). Each time the narrator and transcriber imported, the voice cache was there, the smoke tests passed and 0 Reels needed rendering. The repo stayed clean at fee433e until today's commit.
+- **Shift (dry run):** 25 days, as predicted. The next slot is today 20:00 (076 Thaw).
+  - Christmas: Eve 16 Dec, Noel 19, June 20, Crumb 21, Lode 22 (all 14:00).
+  - Teasers re-dated: 018 to "Part two, Tuesday", 046 to "Part two, Sunday".
+  - Re-renders: those two, plus Eve, Elsewhere and Kess.
+  - 59 Reels queued. Nothing applied.
+- **Projection (`--as-of`):** the shift keeps all five Christmas Reels by 23 Dec when run on 18, 19 or 20 Dec at 12:15, or on 20 Dec at 19:30 (32 days).
+  - From 19:31 on 20 Dec (the next slot must be 30 minutes away), it is 33 days, and Noel and Eve retire.
+  - June also retires from 22 Dec 12:15.
+  - The deadline stays 20 Dec 19:30 UTC.
+- **Finding:** the queue confounds slot with shape, and the slot test of 16 Nov could never have been read.
+  - **The queue:** from the first unposted row (076 Thaw, 18 Nov 20:00) to 12 Dec, all 24 rows at 14:00 have three beats (the couples batch 079-090, then batch 8 091-102). All 24 at 20:00 have two beats, Thaw aside. After the return shift, that is 24 days in which a 14:00-against-20:00 difference is slot, shape and batch at once. The handover's Christmas swaps put only 1-3 Reels off the diagonal.
+  - **The 16 Nov plan:** it said "From 20 Nov the couples batch is lengthened at both slots, so the comparison builds up on its own". That was wrong when it was written. The same commit (ba58cb3) had all 12 couples Reels at 14:00, where batch 7's plan of 2 Nov put them. BACKLOG repeated the premise; it is corrected.
+  - **What the posted Reels say (since 1 Nov, read at 40 h or more; the new table below):**
+    - Three beats: 3 breakouts in 3 at 20:00 (Simon, Dibs, Likeness) and 1 in 4 at 14:00 (Tessel).
+    - Two beats: 1 in 7 at 14:00 and 0 in 6 at 20:00.
+    - So shape is the signal: three beats 4 in 7 against two beats 1 in 13 (one-sided Fisher p=0.03).
+    - Slot within a shape is not yet a signal (p=0.11), and the slots are level overall. The 11 Dec slot read had already closed the slot question.
+- **What I tested and dropped:** a reshuffle of 10 days (14:00 and 20:00 swapped) that put 11 three-beat Reels at 20:00 and 14 at 14:00.
+  - **Tested on a scratch copy:** it broke exactly two next stops (Stella, Violet) and left the Christmas deadline and every other re-render unchanged.
+  - **Two read-only reviewers (workflow wf_bae52b78-f0a):** the mechanics review confirmed the numbers. The evidence review advised against it, and I agree, for four reasons:
+    - With about 12 three-beat Reels a slot at a 23% base rate, a true doubling would show at z of about 1.1, which is noise. Pooled with the posts since 1 Nov, the slot estimate gains only about 1.3x.
+    - "Three beats" would still mean the newer, relationship-led batches.
+    - The swap halves the cleanest comparison there is: batch 8 against the couples batch within 14:00 (12 against 12).
+    - It would move 1-2 Christmas Reels to 20:00.
+- **Change (`python -m atlas score`):** a new shape-by-slot table. It shows spoken shorts since 1 Nov by three beats, two beats and part two, at 14:00 and 20:00, with median reach, breakouts past 300 and names. Its header says which cells separate slot from shape. Before this, the score could show neither read: its format table groups by version letter (every three-beat Reel is short-E), and its slot table pools 20:00 with the old 22:00 posts.
+- **Change (ROUTINE step 6):** for about 24 days after a return, the 14:00-against-20:00 difference decides nothing. Batch 8 is read against the couples batch within 14:00. Slot and shape are read only from the table's off-diagonal cells.
+- **Change (BACKLOG):**
+  - The 16 Nov slot-test line is corrected.
+  - New item: batch 9 alternates 14:00 and 20:00 day by day, added at the end of the queue. That costs nothing, because its end cards are set when it renders, and it gives a clean three-beat slot read once the two-beat stock runs out.
+  - Warning: `tools/add_batch.py --slot 14 --from D` re-lays every floating row from D on, so it is not for the old queue.
+- **Push:** the same text as yesterday: "Atlas: no posts since 17 Nov, token missing. Add it by 20 Dec and all 5 Christmas Reels still post: environment menu in session title bar > Edit > Network secrets, host graph.instagram.com". Result: "Mobile push requested." The owner's line went out in the same message, before the commit. The form comes last.
+- **How we'll know:**
+  - After the handover, the first three-beat Reel at 20:00 that isn't Thaw comes from a Christmas swap or from batch 9. The off-diagonal cells grow from there.
+  - The return weeks give batch 8 against the couples batch within 14:00 (up to 12 against 12, fewer after the swaps).
+  - If the token comes back by 20 Dec 19:30 UTC, all five Christmas Reels post by 23 Dec.
+
 ## 2026-12-12 daily review (12:15 UTC): day twenty-five without the token; the fallback to one a day now reads against a fixed baseline, not the week before
 
 - **Numbers:** about 598 h since Lull (17 Nov 14:11 UTC), the last post; 49 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. There are 55 user-role entries since the 11 Dec review:

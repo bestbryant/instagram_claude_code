@@ -855,6 +855,27 @@ def cmd_score(a):
         med = lambda k: statistics.median([r[k] for r in rs if r[k] is not None]) if any(r[k] is not None for r in rs) else None
         print(f"  {name:<21} n={len(rs)}  skip {f(med('skip'), '{:.0f}%')}  watched {f(med('watched'), '{:.0%}')}  "
               f"likes/100 {f(med('likes100'), '{:.1f}')}  ({', '.join(r['name'] for r in rs)})")
+    # shape x slot (13 Dec): the queue put every three-beat Reel at 14:00 and every two-beat one at 20:00 for 24 days
+    # after the return, so a 14:00-vs-20:00 difference there is slot, shape and batch at once. Only the off-diagonal
+    # cells (three beats at 20:00, two beats at 14:00) separate slot from shape; breakouts are reach 300+ at the read
+    print("\nspoken shorts since 1 Nov by shape and slot (at least 40 h old; median reach, breakouts past 300):")
+    print("  three beats at one slot against two beats at the other mixes slot, shape and batch; read the off-diagonal cells")
+    slot_of = lambda h: "14:00" if 12 <= h <= 17 else "20:00" if 18 <= h <= 21 else "22:00" if h >= 22 or h <= 3 else "other"
+
+    def shape_of(r):
+        if r["entry"].endswith("b"):
+            return "part two"
+        return "three beats" if len((entries.get(r["entry"], {}).get("short") or {}).get("beats") or []) >= 3 else "two beats"
+    since = {x["entry"] for x in log if x["kind"] == "reel" and x["at"][:10] >= "2026-11-01"}
+    for shape in ("three beats", "two beats", "part two"):
+        cells = []
+        for slot in ("14:00", "20:00"):
+            rs = [r for r in rows if r["entry"] in since and r["format"] in ("short-B", "short-C", "short-E")
+                  and r["age"] >= 40 and shape_of(r) == shape and slot_of(r["hour"]) == slot]
+            mr = statistics.median([r["reach"] for r in rs]) if rs else None
+            cells.append(f"{slot} n={len(rs)} reach {f(mr, '{:.0f}')} breakouts {sum(r['reach'] >= 300 for r in rs)}"
+                         + (f" ({', '.join(r['name'] for r in rs)})" if rs else ""))
+        print(f"  {shape:<11} " + "   |   ".join(cells))
     # and by version x planet kind (name planets vs places), with the first pool's skip for Reels under 40 h
     print("\nspoken shorts by version and kind (skip %, every Reel with reach 20+; * = under 40 h):")
     for v in ("short-B", "short-C", "short-E"):

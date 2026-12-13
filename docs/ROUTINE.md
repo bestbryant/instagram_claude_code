@@ -138,6 +138,12 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
      format's median and the breakout rate (23% since 23 Oct: 9 of 39 shorts read at 40 h or more with reach 20+),
      with the chance of the result if the group were ordinary. Never compare with hand-picked Reels from the same days (10 Dec: the Halloween Reels were set against
      two of our five biggest breakouts and called weak; against the median they were typical, DIAGNOSIS 11 Dec).
+   - Slot and shape (13 Dec): for about 24 days after a return, 14:00 carries only three-beat Reels (couples, batch 8)
+     and 20:00 only two-beat ones, so a 14:00-against-20:00 difference there is slot, shape and batch at once and decides
+     nothing. Read batch 8 against the couples batch within 14:00, and slot and shape only from the off-diagonal cells of
+     the score's shape-by-slot table (three beats at 20:00, two beats at 14:00). Since 1 Nov, shape is the signal (three
+     beats 4 breakouts in 7, two beats 1 in 13; one-sided Fisher p=0.03). Slot within a shape is not yet: three beats
+     broke out 3 of 3 at 20:00 against 1 of 4 at 14:00 (p=0.11), with slots level overall.
    - Follow conversion: stranger comments and name requests per 1,000 reached, per Reel. Credit follows with
      `python -m atlas follows --since <the day of the last daily review>` (it credits follows in proportion to
      each Reel's reach gain and counts a two-parter as one unit).
