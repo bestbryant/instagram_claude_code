@@ -4,7 +4,8 @@ The outage shift aims each one at a slot on or before its post_by date. If it ca
 until its season ends: the row's own `expires` date when it has one (14 Dec: each joke sets it; Eve, "not till
 tomorrow", is over on Christmas Eve, while Noel's lights stay up all December), else GRACE_DAYS after post_by (a lost
 slot, a name request moving it one slot, or the posting gap pushing it past midnight). After that it is out of season
-and never posts: a Christmas Reel in January reads as a mistake (DIAGNOSIS 8 Dec).
+and never posts: a Reel whose joke needs Christmas ahead reads as a mistake after it (DIAGNOSIS 8 Dec), while June,
+whose hook never says Christmas, still lands in the first week of January (DIAGNOSIS 14 Dec).
 Kept free of heavy imports so tools/shift_queue.py can use it.
 """
 from datetime import date, timedelta

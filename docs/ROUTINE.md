@@ -49,8 +49,11 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    phone push can be read hours later, so the push never points at the form alone). Once a day only, never hourly.
    Log its result in the review's DIAGNOSIS entry. While a seasonal Reel is queued, the review also projects the
    outage forward (`python3 tools/shift_queue.py --auto --as-of <a later day>T12:15Z`, a dry run that never writes)
-   and states the last day the token can come back with every seasonal Reel still posting; the push and the
-   owner's line name that day (10 Dec: 20 Dec for the five Christmas Reels).
+   and states two days: the last the token can come back with every seasonal Reel posting by its `post_by`, and the
+   last with every one still posting in its season (`expires`). The push and the owner's line name both, by the
+   hourly check before each cutoff (10 Dec: 20 Dec for the five Christmas Reels; 14 Dec: by 20 Dec 19:00 UTC all
+   five post by 23 Dec, by 24 Dec 13:00 UTC all five still post, the last on 30 Dec). A Christmas Reel posted after
+   23 Dec reads against holiday traffic, so its 48 h read is flagged as confounded, not scored against the format.
    Order while blocked: write the entry; then, in one message, the owner's one-line result as text followed by the
    push; then commit and push; then the form, alone, as the last call. The line goes out before the commit, never
    between the commit and the form: on 9 and 10 Dec the form went straight out after the commit and the line was
@@ -206,7 +209,8 @@ within seconds, so no new session is needed: the session already running the rou
    re-renders": re-dated teasers, and end cards that lost a broken next stop) don't hold up the first post:
    `next` refuses each one until it is re-rendered ("stale: content changed since it was rendered"). Re-render
    and check each one (`tools/render_ids.py`, then `tools/qa_reel.py`) at least 6 h before its own slot
-   (DIAGNOSIS 3 Dec, 9 Dec).
+   (DIAGNOSIS 3 Dec, 9 Dec). One that holds the first slot after the shift is re-rendered first, straight after the
+   push, ahead of everything else (14 Dec: from 20 Dec 19:31 to 24 Dec, Eve takes the first slot and needs one).
 3. Change the hourly task's stored prompt (update_trigger on trig_01EWxa1i8G49fZoBaeGVPSiz) to "Hourly run:
    pull, then follow docs/ROUTINE.md." Its old wording names a scratch folder that no longer exists.
 4. Remove the Urgent item from docs/OWNER_TODO.md, log the handover in DIAGNOSIS, and tell the owner in one line.

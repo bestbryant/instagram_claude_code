@@ -297,7 +297,7 @@ def test_shift_ignores_and_retires_out_of_season_reels():
             sys.argv = argv
         got = {r["entry"]: r for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
     assert "behind by 1 day(s)" in out.getvalue(), out.getvalue()          # measured from 'live', not from 'dead'
-    assert "dead  out of season (post by 1999-12-23): retired" in out.getvalue(), out.getvalue()   # named in the dry run
+    assert "dead  out of season (post by 1999-12-23, season over 1999-12-24): retired" in out.getvalue(), out.getvalue()
     assert got["dead"]["not_before"] == "2000-01-05T20:00:00Z" and got["dead"]["retired"] is True
     assert got["live"]["not_before"] == z(now - timedelta(hours=1) + timedelta(days=1))
     assert got["late"].get("retired") is True and "out of season" in got["late"]["note"], got["late"]

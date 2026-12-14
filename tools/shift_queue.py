@@ -90,8 +90,8 @@ def main():
         if row.get("retired"):                                     # retired out of season earlier: never moves again
             continue
         if out_of_season(row, now):                                # it will never post (atlas/season.py): retire it
-            row.update(hold=True, retired=True, note=f"out of season: post_by {row['post_by']} passed before the shift; never posted")
-            print(f"{row['entry']:5} out of season (post by {row['post_by']}): retired, never posts")
+            row.update(hold=True, retired=True, note=f"out of season: its season ended {expiry(row)} before the shift; never posted")
+            print(f"{row['entry']:5} out of season (post by {row['post_by']}, season over {expiry(row)}): retired, never posts")
             continue
         old = row["not_before"]
         row["not_before"] = _z(_iso(old) + delta)
@@ -168,7 +168,8 @@ def main():
         if swaps:
             free_day = [r for r in swaps if r["not_before"][:10] not in taken]
             other = min(loose(free_day) or free_day or loose(swaps) or swaps, key=lambda r: r["not_before"])
-            print(f"  WARNING: {row['entry']} misses post by {row['post_by']}: no ordinary Reel is early enough to swap with")
+            print(f"  WARNING: {row['entry']} goes late: {len(order) - len(late)} slot(s) by post_by {row['post_by']} for "
+                  f"{len(order)} seasonal Reels; the longer seasons go late, and this one lasts until {last}")
             swap(row, other, taken, f"late, in season until {last}")
         elif _iso(row["not_before"]).date() > expiry(row):
             row["hold"] = row["retired"] = True                # it can't post in season, so it never posts
