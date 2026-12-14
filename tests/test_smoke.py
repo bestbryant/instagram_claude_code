@@ -169,6 +169,26 @@ def test_seasonal_shortfall_sends_the_longest_season_late():
     assert not any(r.get("retired") for r in got.values()), out.getvalue()
     assert sorted(r["not_before"] for r in got.values()) == sorted(r["not_before"] for r in rows)   # every slot filled
     assert expiry({"post_by": "2026-12-23", "expires": "2026-12-20"}).isoformat() == "2026-12-23"   # never before post_by
+    # mixed post_by dates (review, 14 Dec): a shortfall by one date never sends late a Reel with free slots by its own
+    rows = [{"entry": f"o{d}", "kind": "reel", "not_before": f"{day(d)}T14:00:00Z"} for d in (0, 1, 3, 4, 5, 9)]
+    mixed = {"a": (10, day(1), day(1)), "c": (11, day(1), None), "d": (12, day(1), day(4)), "b": (13, day(5), day(6))}
+    rows += [{"entry": k, "kind": "reel", "not_before": f"{day(n)}T14:00:00Z", "post_by": pb, **({"expires": x} if x else {})}
+             for k, (n, pb, x) in mixed.items()]
+    with tempfile.TemporaryDirectory() as tmp:
+        sq.CONTENT = Path(tmp)
+        for name, obj in (("schedule.json", rows), ("published.json", []), ("comments.json", [])):
+            (sq.CONTENT / name).write_text(json.dumps(obj))
+        argv, sys.argv = sys.argv, ["shift_queue.py", "--days", "0", "--apply"]
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                sq.main()
+        finally:
+            sys.argv = argv
+        got = {r["entry"]: r for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
+    when = {k: got[k]["not_before"][:10] for k in mixed}
+    assert when == {"a": day(0), "c": day(1), "d": day(3), "b": day(5)}, (when, out.getvalue())
+    assert not any(r.get("retired") for r in got.values()), out.getvalue()
     assert expiry({"post_by": "2026-12-23"}).isoformat() == "2026-12-24"
 
 

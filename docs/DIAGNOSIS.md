@@ -2,6 +2,75 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-14 daily review (12:15 UTC): day twenty-seven without the token; a late token no longer retires the most Christmas-bound Reels first
+
+- **Numbers:** about 646 h since Lull (17 Nov 14:11 UTC), the last post; 53 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. There are 55 user-role entries since the 13 Dec review:
+  - 26 GitHub notices and 24 triggers;
+  - yesterday's 13:07 worker restart (two entries) and the interruption that closed the form;
+  - one skill load (two entries).
+
+  `tools/token_asks.py`: 25 forms in all, the latest 13 Dec 12:28, all closed unanswered, none refused. Pushes: 8 (6-13 Dec), unanswered.
+- **Restarts:** every hourly run from 13 Dec 13:07 to today's 12:07 started on a fresh container (uptime 8-83 s). Each time the narrator and transcriber imported, the voice cache was there, the smoke tests passed and 0 Reels needed rendering. The repo stayed clean at 4cdc912 until today's commits.
+- **Shift (dry run):** 26 days, as predicted. The next slot is today 20:00 (076 Thaw).
+  - Christmas: Eve 17 Dec, Noel 20, June 21, Crumb 22, Lode 23 (all 14:00).
+  - Teasers re-dated: 018 to "Part two, Wednesday", 046 to "Part two, Monday".
+  - Re-renders: those two, plus Eve, Elsewhere and Kess.
+  - 59 Reels queued. Nothing applied.
+- **Projection (`--as-of`, before today's change):** all five post by 23 Dec when run on 18, 19 or 20 Dec at 12:15, or on 20 Dec at 19:30 (32 days). From 19:31 on 20 Dec (33 days), Noel and Eve retired. From 22 Dec 12:15, June did too. From 23 Dec 19:31, all five did.
+- **Finding:** when there are too few slots by 23 Dec, the shift retired the wrong Reels.
+  - It hands out slots latest-dated first (Lode, Crumb, June, Noel, Eve), so the Reels left over are the earliest-dated, Eve and Noel. On 10 and 11 Dec I left it to loop order "because nothing in the data ranks the five". That was true of reach data. It missed the criterion of 8 Dec itself: how long each joke stays readable.
+  - On that criterion, Eve and Noel are the most time-bound:
+    - Eve: "a planet for every last-minute Christmas shopper" ("No need to shop yet. It's not till tomorrow."). It is over on Christmas Eve.
+    - June: "everyone with a sister and one bathroom". Its only Christmas line is "June came out on Christmas Eve", and its hook never says Christmas. It works in January, and it was the one kept.
+  - Every Christmas Reel also expired on the same day, post_by plus one, whatever its joke:
+    - Noel's lights ("Nobody's had a night since the first of December") stay up all December.
+    - Crumb's mince pie and opened presents still land on Boxing Day.
+  - A retired Reel never posts this season. An ordinary Reel displaced by a late Christmas one only moves later (for example 079 from 27 Dec to 10 Jan at 33 days). So a Reel posted late but still in season beats a retired one.
+- **Change (atlas/season.py, content/schedule.json):** a seasonal row may carry `expires`, the last date its joke still lands.
+  - Set from each script: Eve 24 Dec, Lode 26 (its joke is the arrival home), Crumb 26, Noel 31, June 6 Jan.
+  - The aim stays `post_by` 23 Dec for all five. A row without `expires` keeps the one day's grace.
+  - This supersedes 8 Dec's "no Christmas Reel posts after 24 Dec", on 8 Dec's own reasoning (no post that reads as a mistake). It also supersedes the 10/11 Dec loop order.
+- **Change (tools/shift_queue.py):** with enough slots, nothing changes (today's dry run is the same, line for line).
+  - When there are too few slots, a trial pass counts the shortfall, separately for each post_by date. That many Reels with the longest seasons go late, and the rest take the slots by 23 Dec exactly as before.
+  - Each late one takes the earliest ordinary slot still in its season, most time-bound first. Failing that, it retires as before.
+  - Its warning names the shortfall ("3 slot(s) by post_by for 5 seasonal Reels") instead of claiming there was no slot.
+  - New smoke test: four seasonal Reels and two slots. Each lands where its season says, and every slot is filled.
+- **Projection (after):** unchanged up to 20 Dec 19:30. Then, with no Reel retired up to 24 Dec 19:30:
+  - **20 Dec 19:31 to 21 Dec 19:30 (33 days):** Eve 21 Dec, Crumb 22, Lode 23; Noel 24 Dec and June 27 Dec, late. Before the change, Noel and Eve retired.
+  - **To 22 Dec 19:30 (34):** Eve 22, Lode 23; Crumb 24 (Christmas Eve, the mince pie), Noel 25, June 28.
+  - **To 23 Dec 19:30 (35):** Eve 23; Lode 24, Crumb 25, Noel 26, June 29.
+  - **To 24 Dec 19:30 (36):** Eve 24 Dec 20:00, then Lode 25, Crumb 26, Noel 27, June 30.
+  - **From 27 Dec 12:15:** Eve, Lode and Crumb retire. Noel and June still post.
+- **Review (workflow wf_16ef1cdb-583, two read-only reviewers):**
+  - **Season judgement:** "commit with fixes". All five dates fit the scripts. Lode's was the weakest, and I moved it from 27 to 26 Dec, so it takes Christmas Eve and Crumb takes Christmas Day. Sending June late first, then Noel, is right. The one-a-day rule of 4 Dec holds in every projection from 33 to 49 days.
+  - **Its main defect, fixed in ROUTINE:** from 20 Dec 19:31 to 24 Dec, Eve takes the first slot after the shift, and Eve needs a re-render because its next stop, Joy, moves away. The old code put June, Crumb or Lode there, none of which needs one. A 33-day `--apply` on a scratch copy confirmed that Eve comes back stale. So a listed Reel on the first slot is now re-rendered first, straight after the push.
+  - **Its other fixes, all applied:**
+    - The owner's deadline names both cutoffs, by the hourly check before each one (the checks run at :07).
+    - The season.py docstring no longer contradicts itself, and a Reel retired before the shift names the day its season ended.
+    - A Christmas Reel posted after 23 Dec is flagged as holiday-confounded rather than read as a format data point.
+  - **Mechanics:** "commit with fixes".
+    - **What held:** old and new output are identical through 20 Dec 19:30, over 1,175 dry runs at 30-minute steps from 14 Dec to 8 Jan. `--apply` on copies matches the old code apart from the new keys. In 400 random queues with one post_by there were 0 invariant violations, and every queue kept the most Reels in season possible.
+    - **Its one real finding was generality:** with mixed post_by dates, a single shortfall count across all dates could send late, or retire, a Reel that had free slots by its own post_by. Today's rows all share 23 Dec, so none was affected.
+    - **Fixed:**
+      - Late Reels are now chosen separately for each post_by date.
+      - The trial runs on copies. It had reordered the candidate list, which could change ties.
+      - A late Reel takes an ordinary Reel that no swap has moved yet, so none moves twice.
+      - The warning names its own date's shortfall.
+    - **Re-checked with the reviewer's harnesses:**
+      - One post_by, 400 queues: still optimal, and identical to the old code whenever there is no shortfall.
+      - Mixed dates, 400 queues: 0 Reels left late beside an unused slot by their post_by (20 before the fix). It was never worse than the old code. It fell short of the best assignment 17 times, against 35 for the old code.
+    - **My own sweep of the real queue:** identical to 4cdc912 at 51 points through 20 Dec 19:30.
+    - **Tests:** a second smoke test case covers mixed dates.
+- **Change (ROUTINE):**
+  - Step 4: the season rule names `expires` and the shortfall order.
+  - Step 1: the review states two deadlines.
+  - Handover step 2: the first-slot re-render goes first.
+- **Change (OWNER_TODO):** the urgent heading names both cutoffs.
+- **Push:** "Atlas: no posts since 17 Nov, token missing. By 20 Dec 19:00 UTC all 5 Christmas Reels post in time, by 24 Dec 13:00 all still post: session env menu > Edit > Network secrets, graph.instagram.com". Result: "Mobile push requested." The owner's line went out in the same message, before the commit. The form comes last.
+- **How we'll know:**
+  - If the token comes back by the 20 Dec 19:07 UTC check, all five post by 23 Dec, as before.
+  - If it comes back by the 24 Dec 13:07 check, all five still post, the last on 30 Dec. The `--apply` run names each late swap ("late, in season until ..."), and it retires only a Reel whose own season is over.
+
 ## 2026-12-13 daily review (12:15 UTC): day twenty-six without the token; the return queue confounds slot with shape, so the score now shows shape by slot and the queue stays as it is
 
 - **Numbers:** about 622 h since Lull (17 Nov 14:11 UTC), the last post; 51 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. There are 55 user-role entries since the 12 Dec review:
