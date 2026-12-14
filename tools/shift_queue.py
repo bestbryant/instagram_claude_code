@@ -118,31 +118,66 @@ def main():
              and not r.get("fixed_date") and not r.get("after") and (r["entry"], r["kind"]) not in part_ones
              and r["entry"] in new_slot]
     seasonal = [r for r in moved if r.get("post_by")]
-    taken = {r["not_before"][:10] for r in seasonal if r["not_before"][:10] <= r["post_by"]}
-    for row in sorted(seasonal, key=lambda r: (r["post_by"], r["not_before"]), reverse=True):
-        if row["not_before"][:10] <= row["post_by"]:
-            continue
-        swaps = [r for r in moved if not r.get("post_by") and r["not_before"][:10] <= row["post_by"]
-                 and r["not_before"] < row["not_before"]]
-        if not swaps:
-            if _iso(row["not_before"]).date() > expiry(row):
-                row["hold"] = row["retired"] = True                # it can't post in season, so it never posts
-                row["note"] = f"out of season: no slot by post_by {row['post_by']} after the {a.days}-day shift; never posted"
-                print(f"  WARNING: {row['entry']} must post by {row['post_by']} and no ordinary Reel is early enough to swap "
-                      "with; retired (held, out of season), its slot stays empty")
-            else:
-                print(f"  WARNING: {row['entry']} must post by {row['post_by']} and no ordinary Reel is early enough to swap "
-                      f"with; it posts late at {row['not_before']}, still in season (atlas/season.py)")
-            continue
-        # first choice: a free day and a partner outside every 'Next stop' chain, so no end card breaks (9 Dec: the
-        # chain-blind swap broke five, among them Elsewhere promising Eve, 'Christmas here is always tomorrow', on 4 Jan)
-        free_day = [r for r in swaps if r["not_before"][:10] not in taken]
-        loose = lambda rs: [r for r in rs if r["entry"] not in in_chain]
-        other = max(loose(free_day) or free_day or loose(swaps) or swaps, key=lambda r: r["not_before"])
+    loose = lambda rs: [r for r in rs if r["entry"] not in in_chain]
+    order = [r for r in sorted(seasonal, key=lambda r: (r["post_by"], r["not_before"]), reverse=True)
+             if r["not_before"][:10] > r["post_by"]]
+
+    def swap(row, other, taken, note):
         taken.add(other["not_before"][:10])
-        print(f"  seasonal: {row['entry']} {row['not_before']} <-> {other['entry']} {other['not_before']} (post by {row['post_by']})")
+        print(f"  seasonal: {row['entry']} {row['not_before']} <-> {other['entry']} {other['not_before']} ({note})")
         row["not_before"], other["not_before"] = other["not_before"], row["not_before"]
         new_slot[row["entry"]], new_slot[other["entry"]] = _iso(row["not_before"]), _iso(other["not_before"])
+
+    def by_post_by(rows, quiet=False):
+        """Swap each row into the latest ordinary slot on or before its post_by; return the rows that found none."""
+        taken = {r["not_before"][:10] for r in seasonal if r["not_before"][:10] <= r["post_by"]}
+        missed = []
+        for row in rows:
+            swaps = [r for r in moved if not r.get("post_by") and r["not_before"][:10] <= row["post_by"]
+                     and r["not_before"] < row["not_before"]]
+            if not swaps:
+                missed.append(row)
+                continue
+            # first choice: a free day and a partner outside every 'Next stop' chain, so no end card breaks (9 Dec: the
+            # chain-blind swap broke five, among them Elsewhere promising Eve, 'Christmas here is always tomorrow', on 4 Jan)
+            free_day = [r for r in swaps if r["not_before"][:10] not in taken]
+            other = max(loose(free_day) or free_day or loose(swaps) or swaps, key=lambda r: r["not_before"])
+            if quiet:                                              # a trial: count, don't move
+                taken.add(other["not_before"][:10])
+                moved.remove(other)
+                trial_out.append(other)
+            else:
+                swap(row, other, taken, f"post by {row['post_by']}")
+        return missed
+
+    # too few slots by post_by (14 Dec): the Reels whose season runs longest are the ones that go late, not the ones
+    # that happen to be dated earliest. The old order sent Eve ("not till tomorrow") and Noel past 23 Dec and kept
+    # June, whose joke works in January. A trial pass counts the shortfall; the same order then runs without them
+    trial_out = []
+    short = len(by_post_by(order, quiet=True))
+    moved.extend(trial_out)
+    late = sorted(order, key=lambda r: (expiry(r), order.index(r)))[len(order) - short:] if short else []
+    late += by_post_by([r for r in order if r not in late])          # none expected; any that miss go late too
+    # a late one takes the earliest ordinary slot still in its own season (atlas/season.py), most time-bound first;
+    # failing that it posts late on its own slot if that is in season, else it retires
+    taken = {r["not_before"][:10] for r in seasonal if r["not_before"][:10] <= expiry(r).isoformat()}
+    for row in sorted(late, key=lambda r: (expiry(r), order.index(r))):
+        last = expiry(row).isoformat()
+        swaps = [r for r in moved if not r.get("post_by") and row["post_by"] < r["not_before"][:10] <= last
+                 and r["not_before"] < row["not_before"]]
+        if swaps:
+            free_day = [r for r in swaps if r["not_before"][:10] not in taken]
+            other = min(loose(free_day) or free_day or loose(swaps) or swaps, key=lambda r: r["not_before"])
+            print(f"  WARNING: {row['entry']} misses post by {row['post_by']}: no ordinary Reel is early enough to swap with")
+            swap(row, other, taken, f"late, in season until {last}")
+        elif _iso(row["not_before"]).date() > expiry(row):
+            row["hold"] = row["retired"] = True                # it can't post in season, so it never posts
+            row["note"] = f"out of season: no slot by {last} after the {a.days}-day shift; never posted"
+            print(f"  WARNING: {row['entry']} must post by {row['post_by']} (in season until {last}) and no ordinary Reel "
+                  "is early enough to swap with; retired (held, out of season), its slot stays empty")
+        else:
+            print(f"  WARNING: {row['entry']} must post by {row['post_by']} and no ordinary Reel is early enough to swap "
+                  f"with; it posts late at {row['not_before']}, still in season (atlas/season.py)")
 
     comments = json.loads((CONTENT / "comments.json").read_text())
     for c in comments:

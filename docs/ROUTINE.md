@@ -93,8 +93,10 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
      dry run: it re-dates "Part two, <day>" teasers, moves their pointer comments' post times, and swaps a seasonal Reel back
      before its `post_by` date, one seasonal Reel a day where the days allow. Then run it with `--apply`, and commit and push before posting. Re-render and check
      the teasers it lists ("Would need re-renders") at least 6 h before each one's own slot; until then `next`
-     skips them as stale. A seasonal Reel may post up to a day after its `post_by` (atlas/season.py); after that it
-     never posts. The shift retires one it can't land in time and names any already past (held, `retired`, with an
+     skips them as stale. A seasonal Reel may post until its row's `expires` date, or a day after its `post_by` when
+     it has none (atlas/season.py); after that it never posts. When there are too few slots by `post_by`, the ones
+     whose season runs longest go late, each into the earliest slot still in its season, and the time-bound ones keep
+     the slots by `post_by` (14 Dec: Eve 24 Dec, Crumb 26, Lode 27, Noel 31, June 6 Jan, each set by its joke). The shift retires one it can't land in time and names any already past (held, `retired`, with an
      "out of season" note), `next` retires any that slips past (one SKIP line), and nothing moves a retired row (8 Dec).
      Its slot stays empty; commit the retired row like any change. A seasonal swap takes a partner outside every
      "Next stop" chain where it can, and any end card whose next stop no longer posts after it within a day loses it

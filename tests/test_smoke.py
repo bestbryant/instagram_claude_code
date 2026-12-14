@@ -134,6 +134,44 @@ def test_seasonal_swaps_one_a_day():
     assert sorted(got.values()) == sorted(slots + [f"{day(5 + 2 * i)}T14:00:00Z" for i in range(3)])
 
 
+def test_seasonal_shortfall_sends_the_longest_season_late():
+    """With too few slots by post_by, the Reels whose season runs longest (their `expires`) go late, into the earliest
+    slot still in season, and the time-bound ones keep the slots by post_by (DIAGNOSIS 14 Dec: the old order retired
+    Eve, 'not till tomorrow', and Noel, and kept June, whose joke works in January)."""
+    import contextlib
+    import importlib.util
+    import io
+    import tempfile
+    from datetime import date, timedelta
+    from atlas.season import expiry
+    spec = importlib.util.spec_from_file_location("shift_queue", ROOT / "tools" / "shift_queue.py")
+    sq = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sq)
+    day = lambda n: (date.today() + timedelta(days=10 + n)).isoformat()
+    rows = [{"entry": f"o{d}", "kind": "reel", "not_before": f"{day(d)}T14:00:00Z"} for d in range(8)]
+    seasonal = {"a": (10, day(1)), "b": (11, day(3)), "c": (12, day(6)), "d": (13, None)}   # d: the default day's grace
+    rows += [{"entry": k, "kind": "reel", "not_before": f"{day(n)}T14:00:00Z", "post_by": day(1),
+              **({"expires": x} if x else {})} for k, (n, x) in seasonal.items()]
+    with tempfile.TemporaryDirectory() as tmp:
+        sq.CONTENT = Path(tmp)
+        for name, obj in (("schedule.json", rows), ("published.json", []), ("comments.json", [])):
+            (sq.CONTENT / name).write_text(json.dumps(obj))
+        argv, sys.argv = sys.argv, ["shift_queue.py", "--days", "0", "--apply"]
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                sq.main()
+        finally:
+            sys.argv = argv
+        got = {r["entry"]: r for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
+    when = {k: got[k]["not_before"][:10] for k in seasonal}
+    assert when == {"a": day(0), "d": day(1), "b": day(2), "c": day(3)}, (when, out.getvalue())
+    assert not any(r.get("retired") for r in got.values()), out.getvalue()
+    assert sorted(r["not_before"] for r in got.values()) == sorted(r["not_before"] for r in rows)   # every slot filled
+    assert expiry({"post_by": "2026-12-23", "expires": "2026-12-20"}).isoformat() == "2026-12-23"   # never before post_by
+    assert expiry({"post_by": "2026-12-23"}).isoformat() == "2026-12-24"
+
+
 def test_seasonal_swaps_keep_next_stops():
     """A seasonal swap takes a partner outside every 'Next stop' chain, and an end card whose next stop no longer
     posts after it within a day drops it for its dedication and is re-rendered (DIAGNOSIS 9 Dec: the chain-blind swap
@@ -384,6 +422,7 @@ if __name__ == "__main__":
     test_shift_as_of_projects_without_writing()
     test_christmas_reels_have_post_by()
     test_seasonal_swaps_one_a_day()
+    test_seasonal_shortfall_sends_the_longest_season_late()
     test_seasonal_swaps_keep_next_stops()
     test_pointer_comments_wait()
     test_voice_lint()

@@ -170,7 +170,8 @@
   "kind": "reel",
   "note": "short cut, checked; moved to the end on 2 Nov for 019b; moved later on 21 Nov for batch 8",
   "not_before": "2026-12-14T20:00:00Z",
-  "post_by": "2026-12-23"
+  "post_by": "2026-12-23",
+  "expires": "2026-12-27"
  },
  {
   "day": 8,
@@ -407,7 +408,8 @@
   "kind": "reel",
   "not_before": "2026-12-02T20:00:00Z",
   "note": "short cut, checked; moved later on 21 Nov for batch 8",
-  "post_by": "2026-12-23"
+  "post_by": "2026-12-23",
+  "expires": "2026-12-24"
  },
  {
   "day": 8,
@@ -856,7 +858,8 @@
   "kind": "reel",
   "not_before": "2026-12-06T14:00:00Z",
   "note": "short cut, checked",
-  "post_by": "2026-12-23"
+  "post_by": "2026-12-23",
+  "expires": "2026-12-31"
  },
  {
   "day": 8,
@@ -871,7 +874,8 @@
   "kind": "reel",
   "not_before": "2026-12-08T14:00:00Z",
   "note": "short cut, checked",
-  "post_by": "2026-12-23"
+  "post_by": "2026-12-23",
+  "expires": "2027-01-06"
  },
  {
   "day": 8,
@@ -900,6 +904,7 @@
   "kind": "reel",
   "not_before": "2026-12-12T14:00:00Z",
   "note": "short cut, checked",
-  "post_by": "2026-12-23"
+  "post_by": "2026-12-23",
+  "expires": "2026-12-26"
  }
 ]
