@@ -19,7 +19,7 @@ Newest first. Each entry gives the symptom (numbers), the hypotheses, the eviden
   - **From 20 Dec 19:31 (33 days):** Eve 21, Crumb 22, Lode 23; Noel 24 Dec and June 27 Dec, late.
   - **By the 24 Dec 13:07 check (36 days):** Eve 24 Dec 20:00, Lode 25, Crumb 26, Noel 27, June 30, so all five still post. The 36-day shift holds until 19:30, but the owner's deadline stays 13:00: a secret that reaches the session late can take up to three hourly runs to work (ROUTINE handover step 1).
   - **From 24 Dec 19:31 (37 days):** Eve retires. From 26 Dec 12:15, so does Crumb, and from 27 Dec 12:15, Lode.
-- **Finding:** three Reels were in the re-render list of every projection. Eve (045) names Joy, Elsewhere (000) names Eve, and Kess (010) names Lode. On every return day the named planet posts earlier or never, so the shift always takes the stop off their end cards. Those re-renders wait for the handover and take about 9 minutes each. Eve's is the costly one: from 20 Dec 19:31 to 24 Dec 19:30 Eve holds the first slot after the shift, so it would have to be re-rendered and checked between the push and its own slot (the 14 Dec review's main defect). The teasers, by contrast, depend on the return day's weekday and can't be prepared.
+- **Finding:** three Reels were in the re-render list of every projection. Eve (045) names Joy, Elsewhere (000) names Eve, and Kess (010) names Lode. On every return day the named planet posts earlier or never, so the shift always takes the stop off their end cards. Those re-renders wait for the handover and take about 9 minutes each. Eve's is the costly one: on returns from 16 Dec 19:31 to 17 Dec 19:30 and from 20 Dec 19:31 to 24 Dec 19:30, Eve holds the first slot after the shift (the reviewer found the first window), so it would have to be re-rendered and checked between the push and its own slot. On the original content, a return at the 17 Dec 19:07 check would have left 53 minutes (the 14 Dec review's main defect). The teasers, by contrast, depend on the return day's weekday and can't be prepared.
 - **Change:** each of the three cards loses its next stop now, exactly as the shift would remove it, and closes on its own dedication:
   - Eve: "For everyone who shops on Christmas Eve."
   - Elsewhere: "Every name has a planet. Yours too."
@@ -30,12 +30,28 @@ Newest first. Each entry gives the symptom (numbers), the hypotheses, the eviden
   - **Coverage:** 7,587 projections: 15 Dec to 15 Jan at :07/:37 and :15/:45, plus 15-31 Dec every 5 minutes.
   - **Result:** all identical apart from the three "next stop" lines and the re-render list. Removing a stop also changes which Reels count as "in a chain", which steers seasonal swap partners, yet no swap, date, teaser or retirement moved.
   - **Elsewhere and Kess:** their stop comes off in every projection.
-  - **Eve:** its stop comes off in all but 9 (24 Dec 19:37-23:37), where Eve is retired inside the shift and never posts.
-- **QA:** TBD.
-- **Review (workflow, one read-only reviewer):** TBD.
-- **Push:** TBD.
+  - **Eve:** its stop comes off on every return up to 24 Dec 19:30. From 19:31, Eve is retired (inside the shift until midnight, then out of season) and never posts.
+- **QA (`tools/qa_reel.py`, then the frame sheets):** all three were FRESH, readable, with nothing below the 75% line, and each card closes on its dedication. The captions were unchanged.
+  - **045 Eve (f97319c):** 6.9 MB, 13.27 s, WER 0%.
+  - **000 Elsewhere (ff9828b):** 6.51 MB, 13.82 s, WER 3% ("you're" heard as "your").
+  - **010 Kess (ca6218d):** 6.39 MB, 12.99 s, WER 0%.
+
+  The smoke tests pass, and `render_ids --list` is back to 0.
+- **Review (workflow wf_869937a3-db5, one read-only reviewer): "commit with fixes"; the invariance holds.**
+  - **Its own sweep:** 39,615 projections, every minute from 15 Dec to 10 Jan and coarser to 31 Mar, with 0 differences beyond the three drops.
+  - **`--apply` on temp copies, every 30 minutes to 20 Jan:** byte-identical files up to 24 Dec 19:30. After that the only difference is a retired Eve's key.
+  - **A request queued before the handover:** 3,190 projections, 0 differences.
+  - **The structural reason:** only Eve and Lode leave the chain set, and seasonal rows are never swap partners. Joy, Elsewhere and Kess only ever move later (at least 30 Dec, 28 Dec and 10 Jan), while Eve lands by 24 Dec and Lode by 26 Dec, or they retire.
+  - **Other readers of `short.next`:** only `atlas/reel.py`'s end card reads it, plus the shift.
+  - **Fixed from its findings:**
+    - Eve's second first-slot window (16-17 Dec);
+    - 048 Brolly and 043 Fetch, which also lose their stop on 17-19 and 19-20 Dec returns (that predates the change; Noel holds the first slot then);
+    - Eve's count in the evidence;
+    - the ROUTINE rule's wording, which now asks for the structural reason next to the sweep.
+  - **One gap it found that predates the change:** `next --asap` without a shift would catch up in list order, against the outage rule. Noted in BACKLOG.
+- **Push:** "Atlas: no posts since 17 Nov, token missing. By 20 Dec 19:00 UTC all 5 Christmas Reels post in time, by 24 Dec 13:00 all still post: session env menu > Edit > Network secrets, graph.instagram.com". Result: "Mobile push requested." The owner's line went out in the same message, before the commit. The form comes last.
 - **How we'll know:**
-  - At the handover, the `--apply` run lists only re-dated teasers for re-render, and no "next stop" line for 045, 000 or 010.
+  - At the handover, the `--apply` run lists for re-render only the re-dated teasers, plus 048 Brolly (17-19 Dec returns) or 043 Fetch (19-20 Dec returns), and no "next stop" line for 045, 000 or 010.
   - `render_ids --list` stays at 0 until then.
   - The deadlines hold as stated.
 
