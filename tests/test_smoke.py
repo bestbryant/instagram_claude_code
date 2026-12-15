@@ -286,42 +286,36 @@ def test_out_of_season_reels_never_post():
             setattr(m, n, v)
 
 
-def test_shift_ignores_and_retires_out_of_season_reels():
-    """An out-of-season row neither sets the outage shift nor moves with it; a seasonal row the shift can't land in
-    season is retired (held) at once (DIAGNOSIS 8 Dec: a dead Christmas row at the head of the queue made --auto shift
-    the whole queue by 9+ days at the next outage)."""
-    import contextlib
+def _shift_queue(pinned=None):
+    """tools/shift_queue.py as a fresh module; with `pinned` (an aware UTC datetime) its clock reads that time, so a
+    test built around "now" reads the same at every hour (DIAGNOSIS 15 Dec: one failed only at the 00:07 check)."""
     import importlib.util
-    import io
-    import tempfile
-    from datetime import datetime, timedelta, timezone
     spec = importlib.util.spec_from_file_location("shift_queue", ROOT / "tools" / "shift_queue.py")
     sq = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sq)
-    z = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
-    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-    rows = [{"entry": "dead", "kind": "reel", "not_before": "2000-01-05T20:00:00Z", "post_by": "1999-12-23"},
-            {"entry": "live", "kind": "reel", "not_before": z(now - timedelta(hours=1))},
-            {"entry": "late", "kind": "reel", "not_before": z(now + timedelta(days=3)),
-             "post_by": (now - timedelta(days=1)).date().isoformat()}]   # in season today (grace), but no slot left
-    with tempfile.TemporaryDirectory() as tmp:
-        sq.CONTENT = Path(tmp)
-        for name, obj in (("schedule.json", rows), ("published.json", []), ("comments.json", [])):
-            (sq.CONTENT / name).write_text(json.dumps(obj))
-        argv, sys.argv = sys.argv, ["shift_queue.py", "--auto", "--apply"]
-        out = io.StringIO()
-        try:
-            with contextlib.redirect_stdout(out):
-                sq.main()
-        finally:
-            sys.argv = argv
-        got = {r["entry"]: r for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
-    assert "behind by 1 day(s)" in out.getvalue(), out.getvalue()          # measured from 'live', not from 'dead'
-    assert "dead  out of season (post by 1999-12-23, season over 1999-12-24): retired" in out.getvalue(), out.getvalue()
-    assert got["dead"]["not_before"] == "2000-01-05T20:00:00Z" and got["dead"]["retired"] is True
-    assert got["live"]["not_before"] == z(now - timedelta(hours=1) + timedelta(days=1))
-    assert got["late"].get("retired") is True and "out of season" in got["late"]["note"], got["late"]
+    if pinned is not None:
+        class Pinned(sq.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return pinned.astimezone(tz) if tz else pinned.replace(tzinfo=None)
+        sq.datetime = Pinned
+    return sq
+
+
+def test_shift_ignores_and_retires_out_of_season_reels():
+    """An out-of-season row neither sets the outage shift nor moves with it; a seasonal row the shift can't land in
+    season is retired (held) at once (DIAGNOSIS 8 Dec: a dead Christmas row at the head of the queue made --auto shift
+    the whole queue by 9+ days at the next outage). Run at a pinned 12:07 and 00:07: at 00:07 'live' shifts onto 23:00
+    today, still inside 'late''s season, so 'late' takes that slot instead of retiring (DIAGNOSIS 14 and 15 Dec)."""
+    import contextlib
+    import io
+    import tempfile
+    from datetime import datetime, timedelta, timezone
+    for hour in (0, 12):
+        now = datetime.now(timezone.utc).replace(hour=hour, minute=0, second=0, microsecond=0)
+        got = _shift_ignores_and_retires_at(now)
     with tempfile.TemporaryDirectory() as tmp:                             # a later shift leaves a retired row alone
+        sq = _shift_queue(now + timedelta(minutes=7))
         sq.CONTENT = Path(tmp)
         for name, obj in (("schedule.json", list(got.values())), ("published.json", []), ("comments.json", [])):
             (sq.CONTENT / name).write_text(json.dumps(obj))
@@ -334,6 +328,44 @@ def test_shift_ignores_and_retires_out_of_season_reels():
             sys.argv = argv
         again = {r["entry"]: r for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
     assert again["late"]["not_before"] == got["late"]["not_before"] and "late" not in out.getvalue(), out.getvalue()
+
+
+def _shift_ignores_and_retires_at(now):
+    """One run of the test above with the clock at `now` + 7 min (the hourly check runs at :07)."""
+    import contextlib
+    import io
+    import tempfile
+    from datetime import timedelta
+    z = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
+    sq = _shift_queue(now + timedelta(minutes=7))
+    rows = [{"entry": "dead", "kind": "reel", "not_before": "2000-01-05T20:00:00Z", "post_by": "1999-12-23"},
+            {"entry": "live", "kind": "reel", "not_before": z(now - timedelta(hours=1))},
+            {"entry": "late", "kind": "reel", "not_before": z(now + timedelta(days=3)),
+             "post_by": (now - timedelta(days=1)).date().isoformat()}]   # in season today (grace), no slot by post_by
+    with tempfile.TemporaryDirectory() as tmp:
+        sq.CONTENT = Path(tmp)
+        for name, obj in (("schedule.json", rows), ("published.json", []), ("comments.json", [])):
+            (sq.CONTENT / name).write_text(json.dumps(obj))
+        argv, sys.argv = sys.argv, ["shift_queue.py", "--auto", "--apply"]
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                sq.main()
+        finally:
+            sys.argv = argv
+        got = {r["entry"]: r for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
+    log = out.getvalue()
+    assert "behind by 1 day(s)" in log, log                                # measured from 'live', not from 'dead'
+    assert "dead  out of season (post by 1999-12-23, season over 1999-12-24): retired" in log, log
+    assert got["dead"]["not_before"] == "2000-01-05T20:00:00Z" and got["dead"]["retired"] is True
+    live_slot, late_slot = z(now - timedelta(hours=1) + timedelta(days=1)), z(now + timedelta(days=4))
+    if now.hour == 0:                       # live's new slot (23:00 today) is the last day of late's season: they swap
+        assert got["late"]["not_before"] == live_slot and not got["late"].get("retired"), (got["late"], log)
+        assert got["live"]["not_before"] == late_slot and "late, in season until" in log, (got["live"], log)
+    else:                                   # live's new slot is tomorrow, past late's season: late retires
+        assert got["live"]["not_before"] == live_slot, (got["live"], log)
+        assert got["late"].get("retired") is True and "out of season" in got["late"]["note"], got["late"]
+    return got
 
 
 def test_shift_as_of_projects_without_writing():

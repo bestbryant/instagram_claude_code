@@ -2,6 +2,18 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-15 00:07 UTC: the smoke test failed at the midnight check; the test was wrong, not the shift
+
+- **Symptom:** `tests/test_smoke.py` stopped at `test_shift_ignores_and_retires_out_of_season_reels` (the `live` slot assertion). Nothing had changed since 9b66214. It passed at every hourly check from 14 Dec 13:07 to 23:07, and this was the first 00:xx check since the 14 Dec change. The runner stops at the first failure, so the tests after it didn't run.
+- **Cause:** the test builds its rows from the real clock:
+  - `live` is at now − 1 h;
+  - `late` has post_by yesterday, so it is in season until today.
+
+  At any hour but 00, the 1-day shift moves `live` to tomorrow, past `late`'s season, so `late` retires as the test expects. At 00:07, `live` lands on 23:00 *today*, the last day of `late`'s season. The 14 Dec late-Reel pass then rightly gives that slot to `late` instead of retiring it. The code behaved as designed: a row may post until its expiry date, inclusive. Real slots are only 14:00 and 20:00, so no queued Reel is affected.
+- **Evidence:** I pinned shift_queue's clock at 00:07, 01:07, 07:07, 12:07 and 23:07 on 15 Dec. Only 00:07 swaps (`seasonal: late … <-> live … (late, in season until 2026-12-15)`); every other hour retires `late`. The whole suite, run under a pinned clock (time-machine), failed at 00:07 and passed at 13:07.
+- **Change:** a `_shift_queue(pinned)` test helper loads the tool with its clock fixed. The test now runs the same rows at a pinned 12:07, where `late` retires and the follow-up shift leaves it alone, and at a pinned 00:07, where `late` takes `live`'s slot and `live` takes `late`'s. The midnight case is covered on purpose instead of by accident. No tool or content changed.
+- **How we'll know:** the whole suite passed pinned at 34 times: every hour of 15 Dec at :07; 00:00:00, 00:59:59 and 23:59:59; 20 Dec 19:07; 24 Dec 00:07 and 13:07; 30 Nov 23:30; 31 Dec 23:07; 1 Jan 00:07; 28 Feb 00:07. It also passed at the real time. Every hourly check runs the suite.
+
 ## 2026-12-14 daily review (12:15 UTC): day twenty-seven without the token; a late token no longer retires the most Christmas-bound Reels first
 
 - **Numbers:** about 646 h since Lull (17 Nov 14:11 UTC), the last post; 53 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. There are 55 user-role entries since the 13 Dec review:
