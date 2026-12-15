@@ -2,6 +2,43 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-15 daily review (12:15 UTC): day twenty-eight without the token; three end cards the return would have held up are re-rendered now
+
+- **Numbers:** about 670 h since Lull (17 Nov 14:11 UTC), the last post; 55 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. There are 62 user-role entries since the 14 Dec review:
+  - 26 GitHub notices and 25 triggers;
+  - 2 stop-hook prompts;
+  - the 14 Dec 13:07 worker restart, whose interruption closed that day's form;
+  - a skill load and an ultracode notice;
+  - task, Monitor and worker events, and the context summary.
+
+  `tools/token_asks.py`: 26 forms in all, the latest 14 Dec 12:36, all closed unanswered, none refused. Pushes: 9 (6-14 Dec), unanswered.
+- **Restarts:** every hourly run from 14 Dec 13:07 to today's 12:07 started on a fresh container (uptime 9-31 s). Each time the narrator and transcriber imported, the voice cache was there and 0 Reels needed rendering. The smoke tests passed every time except at 00:07, where the test, not the tool, was wrong (entry below; fixed in eeb6083).
+- **Shift (dry run):** 27 days, as predicted. The next slot is today 20:00 (076 Thaw). The seasonal Reels land on Eve 17 Dec 14:00, Noel 18, June 21, Crumb 22 and Lode 23. The teasers become 018 "Thursday" and 046 "Tuesday". Re-renders needed: 018 046 045 000 010 before today's change, 018 046 after.
+- **Projection (`--as-of`), unchanged from 14 Dec:**
+  - **By the 20 Dec 19:07 check (32 days):** all five post by 23 Dec: Noel 20 Dec 20:00, June 21, Crumb 22, Lode 23 14:00, Eve 23 20:00. Noel takes the first slot and needs no re-render.
+  - **From 20 Dec 19:31 (33 days):** Eve 21, Crumb 22, Lode 23; Noel 24 Dec and June 27 Dec, late.
+  - **By the 24 Dec 13:07 check (36 days):** Eve 24 Dec 20:00, Lode 25, Crumb 26, Noel 27, June 30, so all five still post. The 36-day shift holds until 19:30, but the owner's deadline stays 13:00: a secret that reaches the session late can take up to three hourly runs to work (ROUTINE handover step 1).
+  - **From 24 Dec 19:31 (37 days):** Eve retires. From 26 Dec 12:15, so does Crumb, and from 27 Dec 12:15, Lode.
+- **Finding:** three Reels were in the re-render list of every projection. Eve (045) names Joy, Elsewhere (000) names Eve, and Kess (010) names Lode. On every return day the named planet posts earlier or never, so the shift always takes the stop off their end cards. Those re-renders wait for the handover and take about 9 minutes each. Eve's is the costly one: from 20 Dec 19:31 to 24 Dec 19:30 Eve holds the first slot after the shift, so it would have to be re-rendered and checked between the push and its own slot (the 14 Dec review's main defect). The teasers, by contrast, depend on the return day's weekday and can't be prepared.
+- **Change:** each of the three cards loses its next stop now, exactly as the shift would remove it, and closes on its own dedication:
+  - Eve: "For everyone who shops on Christmas Eve."
+  - Elsewhere: "Every name has a planet. Yours too."
+  - Kess: "For people who stopped noticing the view."
+
+  They are re-rendered and checked today, so the handover re-renders only the teasers, and Eve is fresh whenever it holds the first slot. ROUTINE gains the rule for next time: fix a Reel listed for re-render on every return day, for a reason the day can't change, once a sweep shows nothing else moves. It also corrects Lode's season end to 26 Dec, per schedule.json.
+- **Evidence:** I compared real content with a scratch copy without the three stops, `--auto --as-of` at every point:
+  - **Coverage:** 7,587 projections: 15 Dec to 15 Jan at :07/:37 and :15/:45, plus 15-31 Dec every 5 minutes.
+  - **Result:** all identical apart from the three "next stop" lines and the re-render list. Removing a stop also changes which Reels count as "in a chain", which steers seasonal swap partners, yet no swap, date, teaser or retirement moved.
+  - **Elsewhere and Kess:** their stop comes off in every projection.
+  - **Eve:** its stop comes off in all but 9 (24 Dec 19:37-23:37), where Eve is retired inside the shift and never posts.
+- **QA:** TBD.
+- **Review (workflow, one read-only reviewer):** TBD.
+- **Push:** TBD.
+- **How we'll know:**
+  - At the handover, the `--apply` run lists only re-dated teasers for re-render, and no "next stop" line for 045, 000 or 010.
+  - `render_ids --list` stays at 0 until then.
+  - The deadlines hold as stated.
+
 ## 2026-12-15 00:07 UTC: the smoke test failed at the midnight check; the test was wrong, not the shift
 
 - **Symptom:** `tests/test_smoke.py` stopped at `test_shift_ignores_and_retires_out_of_season_reels` (the `live` slot assertion). Nothing had changed since 9b66214. It passed at every hourly check from 14 Dec 13:07 to 23:07, and this was the first 00:xx check since the 14 Dec change. The runner stops at the first failure, so the tests after it didn't run.

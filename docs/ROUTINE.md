@@ -54,6 +54,10 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    hourly check before each cutoff (10 Dec: 20 Dec for the five Christmas Reels; 14 Dec: by 20 Dec 19:00 UTC all
    five post by 23 Dec, by 24 Dec 13:00 UTC all five still post, the last on 30 Dec). A Christmas Reel posted after
    23 Dec reads against holiday traffic, so its 48 h read is flagged as confounded, not scored against the format.
+   A Reel that the projections list for re-render on every return day, for a reason the day can't change (a next
+   stop that never posts after it), is fixed and re-rendered then, not at the handover: drop the stop as the shift
+   would, and show over a sweep of `--as-of` runs that nothing else in the output moves (15 Dec: Eve, Elsewhere and
+   Kess, 7,587 projections to 15 Jan). A teaser's weekday depends on the day, so teasers still wait.
    Order while blocked: write the entry; then, in one message, the owner's one-line result as text followed by the
    push; then commit and push; then the form, alone, as the last call. The line goes out before the commit, never
    between the commit and the form: on 9 and 10 Dec the form went straight out after the commit and the line was
@@ -99,7 +103,7 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
      skips them as stale. A seasonal Reel may post until its row's `expires` date, or a day after its `post_by` when
      it has none (atlas/season.py); after that it never posts. When there are too few slots by `post_by`, the ones
      whose season runs longest go late, each into the earliest slot still in its season, and the time-bound ones keep
-     the slots by `post_by` (14 Dec: Eve 24 Dec, Crumb 26, Lode 27, Noel 31, June 6 Jan, each set by its joke). The shift retires one it can't land in time and names any already past (held, `retired`, with an
+     the slots by `post_by` (14 Dec: Eve 24 Dec, Lode 26, Crumb 26, Noel 31, June 6 Jan, each set by its joke). The shift retires one it can't land in time and names any already past (held, `retired`, with an
      "out of season" note), `next` retires any that slips past (one SKIP line), and nothing moves a retired row (8 Dec).
      Its slot stays empty; commit the retired row like any change. A seasonal swap takes a partner outside every
      "Next stop" chain where it can, and any end card whose next stop no longer posts after it within a day loses it
@@ -210,7 +214,8 @@ within seconds, so no new session is needed: the session already running the rou
    `next` refuses each one until it is re-rendered ("stale: content changed since it was rendered"). Re-render
    and check each one (`tools/render_ids.py`, then `tools/qa_reel.py`) at least 6 h before its own slot
    (DIAGNOSIS 3 Dec, 9 Dec). One that holds the first slot after the shift is re-rendered first, straight after the
-   push, ahead of everything else (14 Dec: from 20 Dec 19:31 to 24 Dec, Eve takes the first slot and needs one).
+   push, ahead of everything else (14 Dec: from 20 Dec 19:31 to 24 Dec, Eve takes the first slot; since 15 Dec its
+   end card is pre-rendered, so the list is down to the re-dated teasers, and Eve is fresh).
 3. Change the hourly task's stored prompt (update_trigger on trig_01EWxa1i8G49fZoBaeGVPSiz) to "Hourly run:
    pull, then follow docs/ROUTINE.md." Its old wording names a scratch folder that no longer exists.
 4. Remove the Urgent item from docs/OWNER_TODO.md, log the handover in DIAGNOSIS, and tell the owner in one line.
