@@ -97,7 +97,9 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    content/schedule.json. Commit and push first, because the video is served from the pushed commit. Then run:
    `python -m atlas next --asap --gap-hours 5 --max 1 --base-url https://raw.githubusercontent.com/bestbryant/instagram_claude_code/$(git rev-parse HEAD)/output`
    - Only checked, released Reels post. Never post in bursts. `next` prints nothing at all when no row is due yet.
-   - **Outage (the queue is behind by more than a slot): never catch up.** First run
+   - **Outage (the queue is behind by more than a slot): never catch up.** `next` enforces this: when more than
+     one ready Reel is past its slot, it prints "CATCH-UP REFUSED", names them and posts nothing (16 Dec). One
+     late Reel (a missed hourly check, an API hold) still posts. First run
      `python3 tools/shift_queue.py --auto`; it moves every unposted row later by the fewest whole days. Read the
      dry run: it re-dates "Part two, <day>" teasers, moves their pointer comments' post times, and swaps a seasonal Reel back
      before its `post_by` date, one seasonal Reel a day where the days allow. Then run it with `--apply`, and commit and push before posting. Re-render and check
@@ -211,7 +213,8 @@ within seconds, so no new session is needed: the session already running the rou
    - Any other 190 (expired, invalidated, wrong app) means the secret arrived but the token is bad: delete
      auth_mode.json and ask the owner for a fresh token at once with request_credential. Never quote the token.
 2. Run `python3 tools/shift_queue.py --auto`, read the dry run, then run it again with `--apply`. Commit and
-   push before the next slot, or the shift has to move one more day. The Reels it names ("Would need
+   push before the next slot, or the shift has to move one more day. Until the shift is applied, `next` answers
+   "CATCH-UP REFUSED": that is the cue to shift, not a fault to work around. The Reels it names ("Would need
    re-renders": re-dated teasers, and end cards that lost a broken next stop) don't hold up the first post:
    `next` refuses each one until it is re-rendered ("stale: content changed since it was rendered"). Re-render
    and check each one (`tools/render_ids.py`, then `tools/qa_reel.py`) at least 6 h before its own slot

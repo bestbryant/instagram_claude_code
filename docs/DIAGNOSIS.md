@@ -2,6 +2,40 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-16 daily review (12:15 UTC): day twenty-nine without the token; `next` now refuses to catch up
+
+- **Numbers:** about 694 h since Lull (17 Nov 14:11 UTC), the last post; 57 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message: a scan of every user-role text since the 15 Dec review finds 0 candidates. The 58 entries are:
+  - 25 GitHub notices and 24 hourly triggers;
+  - 4 stop-hook prompts;
+  - 2 worker-restart notices and the interruption that closed the 15 Dec form;
+  - 2 task events from the 15 Dec renders.
+
+  `tools/token_asks.py`: 27 forms in all, the latest 15 Dec 12:39, all closed unanswered, none refused. Pushes: 10 (6-15 Dec), unanswered.
+- **Restarts:** every hourly run from 15 Dec 13:07 to today's 12:07 started on a fresh container (uptime 7-79 s). Each time the narrator and transcriber imported, the voice cache was there, the smoke tests passed (00:07 included, the case fixed on 15 Dec) and 0 Reels needed rendering. The repo stayed clean at 1ce14eb until today's commits.
+- **Shift (dry run):** 28 days, as predicted. The next slot is today 20:00 (076 Thaw). The Christmas Reels land on Eve 17 Dec 14:00, Noel 18, June 19, Crumb 22 and Lode 23. Because 28 days is four whole weeks, the teasers keep their weekdays: a return before today's 19:30 needs no re-render at all, the first since the outage began.
+- **Projection (`--as-of`), unchanged from 15 Dec:**
+  - **From 16 Dec 19:31 (29 days):** Eve holds the first slot (17 Dec 20:00), fresh since 15 Dec. The teasers 018 and 046 need re-renders.
+  - **By the 20 Dec 19:07 check (32 days):** all five post by 23 Dec: Noel 20 Dec 20:00, June 21, Crumb 22, Lode 23 14:00, Eve 23 20:00.
+  - **By the 24 Dec 13:07 check (36 days):** Eve 24 Dec 20:00, Lode 25, Crumb 26, Noel 27, June 30, so all five still post.
+  - **From 24 Dec 19:31 (37 days):** Eve retires.
+- **Finding:** the posting command itself would break the outage rule if it ran before the shift. With the queue 28 days behind, `next --asap --gap-hours 5 --max 1` (the hourly command) treats every queued Reel as due and posts the first ready one in schedule *list* order, which is not date order. The old `cmd_next`, run dry on today's content with publishing stubbed out, picks 010 Kess (slot 14 Dec 14:00). The next run would post 034 Lode 5 h later, and so on: five a day, off the slots, with Christmas Reels and dated teasers on the wrong days. Only the routine's order (shift first) stood in the way. The 15 Dec reviewer found the gap, and the handover is exactly when a session runs `next` for the first time in a month.
+- **Change:** `cmd_next` now collects the ready Reels first:
+  - **The rule:** if more than one is past its slot (not_before), it prints "CATCH-UP REFUSED", names them, posts nothing and points at `tools/shift_queue.py --auto`.
+  - **What still posts:** one late Reel, as before (a missed hourly check, a 3 h API hold).
+  - **What doesn't count:** held, out-of-season, waiting ("after") and stale rows, since none of them would post.
+  - **Cost:** it stops checking once two late Reels are found, so an outage costs two preflights, not 59.
+
+  ROUTINE step 4 and handover step 2 say the refusal is the cue to shift. BACKLOG closes the item.
+- **Evidence:**
+  - **New smoke test `test_next_refuses_a_catch_up`:** two late Reels are refused, dry or real, with nothing written. One late Reel posts. A stale, held, out-of-season or waiting late row doesn't count, and a posted one isn't late. It fails against the old `cmd_next` (which posts "b") and passes on the new one; the whole suite passes.
+  - **On today's real content:** a dry run prints the refusal naming 010 (14 Dec 14:00) and 034 (14 Dec 20:00).
+  - **Review:** pending (workflow wf_56052a91-7ea, two read-only reviewers: regressions in normal operation, and the handover simulated end to end on a copy).
+- **Push:** pending; it goes out with the owner's line after the review, then the form, last.
+- **How we'll know:**
+  - At the handover, a `next` run before `--apply` prints the refusal and posts nothing (published.json unchanged).
+  - After the shift, `next` posts nothing until the first slot, then one Reel per slot, each within its hour.
+  - A single late run (a missed check, an API hold) still posts that one Reel. The smoke test checks all three cases every hour.
+
 ## 2026-12-15 daily review (12:15 UTC): day twenty-eight without the token; three end cards the return would have held up are re-rendered now
 
 - **Numbers:** about 670 h since Lull (17 Nov 14:11 UTC), the last post; 55 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. There are 62 user-role entries since the 14 Dec review:

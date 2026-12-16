@@ -286,6 +286,56 @@ def test_out_of_season_reels_never_post():
             setattr(m, n, v)
 
 
+def test_next_refuses_a_catch_up():
+    """With more than one ready Reel past its slot, `next` posts nothing and points at the shift (the outage rule:
+    never catch up; 15 Dec review). One late Reel is an ordinary late run and posts; held, stale, out-of-season
+    and waiting rows don't count, since none of them would post."""
+    import contextlib
+    import io
+    import tempfile
+    import types
+    import atlas.__main__ as m
+    names = ("SCHEDULE", "LOG", "_publish", "check_item", "_find", "content_entries", "post_due_comments")
+    saved = {n: getattr(m, n) for n in names}
+    row = lambda e, t, **kw: {"day": 1, "entry": e, "kind": "reel", "not_before": t, **kw}
+    a, b = row("a", "2000-01-01T14:00:00Z"), row("b", "2000-01-01T20:00:00Z")
+    future = row("f", "2999-01-01T14:00:00Z")
+
+    def run(rows, dry_run=True, stale=(), log="[]"):
+        m.SCHEDULE.write_text(json.dumps(rows))
+        m.LOG.write_text(log)
+        m.check_item = lambda item, folder, entries: "stale: content changed" if item["entry"] in stale else None
+        posted, out = [], io.StringIO()
+        m._publish = lambda folder, kind, base_url, dry_run: posted.append(folder.name) or "media"
+        with contextlib.redirect_stdout(out):
+            m.cmd_next(types.SimpleNamespace(asap=True, gap_hours=5, max=1, dry_run=dry_run, base_url="x"))
+        return posted, out.getvalue()
+
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            m.SCHEDULE, m.LOG = Path(tmp) / "schedule.json", Path(tmp) / "published.json"
+            m._find = lambda item: Path(tmp) / item["entry"]
+            m.content_entries = lambda: {}
+            m.post_due_comments = lambda now, dry_run=False: None
+            for dry_run in (True, False):                                   # two late and ready: refused
+                posted, out = run([b, a, future], dry_run=dry_run)
+                assert not posted and "CATCH-UP REFUSED" in out and "shift_queue.py --auto" in out, (posted, out)
+                assert "b 2000-01-01T20:00:00Z" in out and "a 2000-01-01T14:00:00Z" in out, out
+                assert json.loads(m.LOG.read_text()) == [], "a refusal posts nothing"
+            posted, out = run([a, future])                                 # one late run posts as before
+            assert posted == ["a"] and "REFUSED" not in out, (posted, out)
+            posted, out = run([a, b, future], stale={"a"})                  # a stale row wouldn't post anyway
+            assert posted == ["b"] and "SKIP a reel" in out and "REFUSED" not in out, (posted, out)
+            for other in ({**a, "hold": True}, {**a, "post_by": "2000-01-01"}, {**a, "after": ["z", "reel"]}):
+                posted, out = run([other, b, future])                       # held, out of season, waiting
+                assert posted == ["b"] and "REFUSED" not in out, (other, posted, out)
+            posted, out = run([a, b], log='[{"entry": "a", "kind": "reel", "at": "2000-01-01T15:00:00+00:00"}]')
+            assert posted == ["b"] and "REFUSED" not in out, (posted, out)   # a posted row is not late
+    finally:
+        for n, v in saved.items():
+            setattr(m, n, v)
+
+
 def _shift_queue(pinned=None):
     """tools/shift_queue.py as a fresh module; with `pinned` (an aware UTC datetime) its clock reads that time, so a
     test built around "now" reads the same at every hour (DIAGNOSIS 15 Dec: one failed only at the 00:07 check)."""
@@ -470,6 +520,7 @@ def test_proxy_auth_never_sends_a_token():
 if __name__ == "__main__":
     test_proxy_auth_never_sends_a_token()
     test_out_of_season_reels_never_post()
+    test_next_refuses_a_catch_up()
     test_shift_ignores_and_retires_out_of_season_reels()
     test_shift_as_of_projects_without_writing()
     test_christmas_reels_have_post_by()

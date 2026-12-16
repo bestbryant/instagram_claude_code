@@ -575,7 +575,9 @@ def post_due_comments(now, dry_run=False):
 def cmd_next(a):
     """Post every scheduled item that is due (day <= today), oldest first, at most --max per run.
     With --asap the days are ignored: post the next ready item in schedule order, once at least
-    --gap-hours have passed since the last post. Items that aren't ready are skipped with a warning."""
+    --gap-hours have passed since the last post. Items that aren't ready are skipped with a warning.
+    If more than one ready item is past its slot (not_before), the queue is behind by more than a slot: nothing
+    posts, and it says to run tools/shift_queue.py --auto first (the outage rule: never catch up; 15 Dec review)."""
     from datetime import date, datetime, timedelta, timezone
     schedule = json.loads(SCHEDULE.read_text())
     log = json.loads(LOG.read_text()) if LOG.exists() else []
@@ -598,10 +600,10 @@ def cmd_next(a):
         print(f"day {today}: nothing due" + (f"; next is day {left[0]['day']}" if left else "; schedule complete"))
         return
     entries = content_entries()
-    posted = 0
+    ready = []                                          # (item, folder): would post now, in schedule order
     for item in due:
-        if posted >= a.max:
-            break
+        if sum(1 for i, _ in ready if i.get("not_before")) > 1:
+            break                                       # already a catch-up; checking the rest changes nothing
         if item.get("hold"):
             continue                                    # parked (see its note)
         if out_of_season(item, now):                    # never posts; retired (held) so the shift, the request
@@ -620,6 +622,20 @@ def cmd_next(a):
         if problem:
             print(f"SKIP {item['entry']} {item['kind']} (day {item['day']}): {problem}")
             continue
+        ready.append((item, folder))
+    late = [i for i, _ in ready if i.get("not_before")]  # ready, and its slot has passed
+    if len(late) > 1:
+        # more than one slot's Reel is ready and overdue: the queue is behind by more than a slot (an outage).
+        # Posting now would catch up in list order at --gap-hours apart, off the slots, with seasonal Reels and
+        # dated teasers on the wrong days. Never catch up: the shift moves every row later by whole days first
+        print("CATCH-UP REFUSED: more than one Reel is ready and past its slot ("
+              + ", ".join(f"{i['entry']} {i['not_before']}" for i in late) + "), so the queue is behind by more than "
+              "a slot. Run python3 tools/shift_queue.py --auto, read it, then --apply, commit and push before posting.")
+        return
+    posted = 0
+    for item, folder in ready:
+        if posted >= a.max:
+            break
         media = _publish(folder, item["kind"], a.base_url, a.dry_run)
         posted += 1
         print(f"posted {item['entry']} as {item['kind']}: {media}")
