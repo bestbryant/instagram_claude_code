@@ -97,9 +97,10 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    content/schedule.json. Commit and push first, because the video is served from the pushed commit. Then run:
    `python -m atlas next --asap --gap-hours 5 --max 1 --base-url https://raw.githubusercontent.com/bestbryant/instagram_claude_code/$(git rev-parse HEAD)/output`
    - Only checked, released Reels post. Never post in bursts. `next` prints nothing at all when no row is due yet.
-   - **Outage (the queue is behind by more than a slot): never catch up.** `next` enforces this: when more than
-     one ready Reel is past its slot, it prints "CATCH-UP REFUSED", names them and posts nothing (16 Dec). One
-     late Reel (a missed hourly check, an API hold) still posts. First run
+   - **Outage (the queue is behind by more than a slot): never catch up.** `next` enforces this. A slot is missed
+     once a later slot has begun; when ready Reels from two or more missed slots are waiting, it prints "CATCH-UP
+     REFUSED", names them and posts nothing (16 Dec). One missed slot (a missed hourly check, API holds) still
+     posts, late. Stale, held and out-of-season rows don't count, since they wouldn't post. First run
      `python3 tools/shift_queue.py --auto`; it moves every unposted row later by the fewest whole days. Read the
      dry run: it re-dates "Part two, <day>" teasers, moves their pointer comments' post times, and swaps a seasonal Reel back
      before its `post_by` date, one seasonal Reel a day where the days allow. Then run it with `--apply`, and commit and push before posting. Re-render and check
@@ -213,10 +214,12 @@ within seconds, so no new session is needed: the session already running the rou
    - Any other 190 (expired, invalidated, wrong app) means the secret arrived but the token is bad: delete
      auth_mode.json and ask the owner for a fresh token at once with request_credential. Never quote the token.
 2. Run `python3 tools/shift_queue.py --auto`, read the dry run, then run it again with `--apply`. Commit and
-   push before the next slot, or the shift has to move one more day. Until the shift is applied, `next` answers
+   push before the next slot, or the shift has to move one more day. Apply with `--days N`, the N the dry run
+   printed; if the first slot minus 30 minutes passes before the apply, read a fresh dry run instead (`--auto`
+   then shifts one day more, with another re-render list). Until the shift is applied, `next` answers
    "CATCH-UP REFUSED": that is the cue to shift, not a fault to work around. The Reels it names ("Would need
    re-renders": re-dated teasers, and end cards that lost a broken next stop) don't hold up the first post:
-   `next` refuses each one until it is re-rendered ("stale: content changed since it was rendered"). Re-render
+   `next` skips each one (a "SKIP ... stale" line) until it is re-rendered. Re-render
    and check each one (`tools/render_ids.py`, then `tools/qa_reel.py`) at least 6 h before its own slot
    (DIAGNOSIS 3 Dec, 9 Dec). One that holds the first slot after the shift is re-rendered first, straight after the
    push, ahead of everything else. Eve takes the first slot on returns from 16 Dec 19:31 to 17 Dec 19:30 and from
@@ -239,7 +242,7 @@ runs later, do these steps in order, so that only one session ever runs the rout
    `IG_ACCESS_TOKEN`. Its first message: "You run the hourly routine for @atlas.in.elsewhere. Read
    docs/ROUTINE.md and the files it names. First run `python -m atlas token --refresh`, which proves the token
    works and starts its 60-day clock, then do this hour's run. The queue was already shifted for the outage at
-   <time> (commit <sha>), and <ids> were re-rendered and checked, so don't shift it again."
+   <time> (commit <sha>), and <ids> were re-rendered and checked, so don't shift it again unless `next` prints CATCH-UP REFUSED."
 4. Create a scheduled task that fires into that session (create_trigger with `persistent_session_id` set to it,
    cron `8 * * * *`). Its prompt: "Hourly run: pull, then follow docs/ROUTINE.md." One session, woken hourly,
    keeps its context between runs and costs far less than a new session every hour.

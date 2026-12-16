@@ -287,9 +287,10 @@ def test_out_of_season_reels_never_post():
 
 
 def test_next_refuses_a_catch_up():
-    """With more than one ready Reel past its slot, `next` posts nothing and points at the shift (the outage rule:
-    never catch up; 15 Dec review). One late Reel is an ordinary late run and posts; held, stale, out-of-season
-    and waiting rows don't count, since none of them would post."""
+    """With ready Reels from two or more missed slots, `next` posts nothing and points at the shift (the outage
+    rule: never catch up; DIAGNOSIS 16 Dec). A slot is missed once a later slot has begun. One missed slot is an
+    ordinary late run (a missed check, two API holds) and still posts. Held, stale, out-of-season, waiting and
+    posted rows don't count, and nor do rows the shift can't move (not a Reel, fixed_date, no not_before)."""
     import contextlib
     import io
     import tempfile
@@ -298,39 +299,57 @@ def test_next_refuses_a_catch_up():
     names = ("SCHEDULE", "LOG", "_publish", "check_item", "_find", "content_entries", "post_due_comments")
     saved = {n: getattr(m, n) for n in names}
     row = lambda e, t, **kw: {"day": 1, "entry": e, "kind": "reel", "not_before": t, **kw}
-    a, b = row("a", "2000-01-01T14:00:00Z"), row("b", "2000-01-01T20:00:00Z")
-    future = row("f", "2999-01-01T14:00:00Z")
+    a, b = row("a", "2000-01-01T14:00:00Z"), row("b", "2000-01-01T20:00:00Z")      # two missed slots
+    c, future = row("c", "2000-01-02T14:00:00Z"), row("f", "2999-01-01T14:00:00Z")  # the current slot; to come
 
-    def run(rows, dry_run=True, stale=(), log="[]"):
+    def check(item, folder, entries):
+        if item["entry"] == "x":
+            raise ValueError("corrupt reel-entry.json")
+        return "stale: content changed" if item["entry"] in check.stale else None
+
+    def run(rows, dry_run=True, stale=(), log="[]", asap=True):
         m.SCHEDULE.write_text(json.dumps(rows))
         m.LOG.write_text(log)
-        m.check_item = lambda item, folder, entries: "stale: content changed" if item["entry"] in stale else None
+        check.stale = stale
         posted, out = [], io.StringIO()
         m._publish = lambda folder, kind, base_url, dry_run: posted.append(folder.name) or "media"
         with contextlib.redirect_stdout(out):
-            m.cmd_next(types.SimpleNamespace(asap=True, gap_hours=5, max=1, dry_run=dry_run, base_url="x"))
+            m.cmd_next(types.SimpleNamespace(asap=asap, gap_hours=5, max=1, dry_run=dry_run, base_url="x"))
         return posted, out.getvalue()
 
     try:
         with tempfile.TemporaryDirectory() as tmp:
             m.SCHEDULE, m.LOG = Path(tmp) / "schedule.json", Path(tmp) / "published.json"
             m._find = lambda item: Path(tmp) / item["entry"]
+            m.check_item = check
             m.content_entries = lambda: {}
             m.post_due_comments = lambda now, dry_run=False: None
-            for dry_run in (True, False):                                   # two late and ready: refused
-                posted, out = run([b, a, future], dry_run=dry_run)
+            for dry_run, asap in ((True, True), (False, True), (True, False)):   # two missed slots: refused
+                posted, out = run([c, b, a, future], dry_run=dry_run, asap=asap)
                 assert not posted and "CATCH-UP REFUSED" in out and "shift_queue.py --auto" in out, (posted, out)
                 assert "b 2000-01-01T20:00:00Z" in out and "a 2000-01-01T14:00:00Z" in out, out
-                assert json.loads(m.LOG.read_text()) == [], "a refusal posts nothing"
-            posted, out = run([a, future])                                 # one late run posts as before
+                assert "oldest unposted slot is 2000-01-01T14:00:00Z" in out, out
+                assert m.LOG.read_text() == "[]", "a refusal posts nothing"
+                assert json.loads(m.SCHEDULE.read_text()) == [c, b, a, future], "and writes nothing"
+            posted, out = run([a, b, future])                    # one missed slot (a) and the current one (b)
             assert posted == ["a"] and "REFUSED" not in out, (posted, out)
-            posted, out = run([a, b, future], stale={"a"})                  # a stale row wouldn't post anyway
+            posted, out = run([a, future])                       # one late Reel
+            assert posted == ["a"] and "REFUSED" not in out, (posted, out)
+            posted, out = run([a, b, c], stale={"a"})            # a stale row wouldn't post anyway
             assert posted == ["b"] and "SKIP a reel" in out and "REFUSED" not in out, (posted, out)
-            for other in ({**a, "hold": True}, {**a, "post_by": "2000-01-01"}, {**a, "after": ["z", "reel"]}):
-                posted, out = run([other, b, future])                       # held, out of season, waiting
-                assert posted == ["b"] and "REFUSED" not in out, (other, posted, out)
-            posted, out = run([a, b], log='[{"entry": "a", "kind": "reel", "at": "2000-01-01T15:00:00+00:00"}]')
+            for other in ({**a, "hold": True}, {**a, "post_by": "2000-01-01"}, {**a, "after": ["z", "reel"]},
+                          {**a, "kind": "process"}, {**a, "fixed_date": True}):   # held, out of season, waiting,
+                posted, out = run([other, b, c])                                  # and two the shift can't move
+                assert posted == ["a" if other.get("kind") == "process" or other.get("fixed_date") else "b"], \
+                    (other, posted, out)
+                assert "REFUSED" not in out, (other, out)
+            loose = {"day": 1, "entry": "n", "kind": "reel"}                        # no not_before: no slot
+            posted, out = run([loose, a, c])
+            assert posted == ["n"] and "REFUSED" not in out, (posted, out)
+            posted, out = run([a, b, c], log='[{"entry": "a", "kind": "reel", "at": "2000-01-01T15:00:00+00:00"}]')
             assert posted == ["b"] and "REFUSED" not in out, (posted, out)   # a posted row is not late
+            posted, out = run([c, row("x", "2000-01-01T14:00:00Z")])             # a broken render elsewhere
+            assert posted == ["c"] and "SKIP x reel (day 1): check failed: corrupt" in out, (posted, out)
     finally:
         for n, v in saved.items():
             setattr(m, n, v)

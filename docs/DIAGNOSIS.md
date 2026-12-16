@@ -19,18 +19,42 @@ Newest first. Each entry gives the symptom (numbers), the hypotheses, the eviden
   - **By the 24 Dec 13:07 check (36 days):** Eve 24 Dec 20:00, Lode 25, Crumb 26, Noel 27, June 30, so all five still post.
   - **From 24 Dec 19:31 (37 days):** Eve retires.
 - **Finding:** the posting command itself would break the outage rule if it ran before the shift. With the queue 28 days behind, `next --asap --gap-hours 5 --max 1` (the hourly command) treats every queued Reel as due and posts the first ready one in schedule *list* order, which is not date order. The old `cmd_next`, run dry on today's content with publishing stubbed out, picks 010 Kess (slot 14 Dec 14:00). The next run would post 034 Lode 5 h later, and so on: five a day, off the slots, with Christmas Reels and dated teasers on the wrong days. Only the routine's order (shift first) stood in the way. The 15 Dec reviewer found the gap, and the handover is exactly when a session runs `next` for the first time in a month.
-- **Change:** `cmd_next` now collects the ready Reels first:
-  - **The rule:** if more than one is past its slot (not_before), it prints "CATCH-UP REFUSED", names them, posts nothing and points at `tools/shift_queue.py --auto`.
-  - **What still posts:** one late Reel, as before (a missed hourly check, a 3 h API hold).
-  - **What doesn't count:** held, out-of-season, waiting ("after") and stale rows, since none of them would post.
-  - **Cost:** it stops checking once two late Reels are found, so an outage costs two preflights, not 59.
+- **Change:** `cmd_next` now collects the ready Reels before it posts anything.
+  - **Slots:** a slot is a floating Reel's not_before (kind reel, no fixed_date). The current slot is the latest one that has begun, posted or not. A slot is missed once a later one has begun.
+  - **The rule:** if ready Reels from two or more missed slots are waiting, it prints "CATCH-UP REFUSED", names them and the oldest unposted slot, posts nothing and points at `tools/shift_queue.py --auto`.
+  - **What still posts:** the current slot's Reel, and one missed slot, late. That covers a missed hourly check, one or two 3 h API holds, and a re-render that lands after its slot.
+  - **What doesn't count:**
+    - held, out-of-season, waiting ("after") and stale rows, since none of them would post;
+    - process rows and fixed-date Reels, since the shift never moves them, so counting them could refuse forever.
+  - **Preflight errors:** a preflight that raises is now a SKIP line, not a crash.
+  - **Cost:** it stops checking once two missed Reels are found, so an outage costs two preflights, not 59.
 
-  ROUTINE step 4 and handover step 2 say the refusal is the cue to shift. BACKLOG closes the item.
+  ROUTINE step 4, handover step 2, README and STRATEGY say the refusal is the cue to shift. BACKLOG closes the item.
 - **Evidence:**
-  - **New smoke test `test_next_refuses_a_catch_up`:** two late Reels are refused, dry or real, with nothing written. One late Reel posts. A stale, held, out-of-season or waiting late row doesn't count, and a posted one isn't late. It fails against the old `cmd_next` (which posts "b") and passes on the new one; the whole suite passes.
-  - **On today's real content:** a dry run prints the refusal naming 010 (14 Dec 14:00) and 034 (14 Dec 20:00).
-  - **Review:** pending (workflow wf_56052a91-7ea, two read-only reviewers: regressions in normal operation, and the handover simulated end to end on a copy).
-- **Push:** pending; it goes out with the owner's line after the review, then the form, last.
+  - **Smoke test `test_next_refuses_a_catch_up`:**
+    - Two missed slots are refused, dry or real, with or without `--asap`. Nothing is written, and the message names the oldest unposted slot.
+    - One missed slot posts, late, alone or next to the current slot's Reel.
+    - Stale, held, out-of-season, waiting, process, fixed-date and posted rows don't count, and a row whose preflight raises is skipped.
+    - The test fails on the old `cmd_next`, which posts a missed row. It also fails on five broken versions of the new one: the first version's rule, refusing only with `--asap`, counting the current slot, counting non-Reel rows, and no preflight guard. The whole suite passes.
+  - **On today's real content:** a dry run prints the refusal naming 010 (14 Dec 14:00) and 034 (14 Dec 20:00), with the oldest unposted slot 18 Nov 20:00.
+  - **Handover, simulated on a copy (the reviewer's harness, clock pinned):**
+    - **Shift at 16 Dec 12:37 (28 days):** every Reel posts in its slot's hour.
+    - **Shift at 16 Dec 20:07 (29 days):** `next` refuses before the shift. After it, Eve posts 17 Dec 20:07 and Noel 18 Dec 14:07. Teaser 018 is skipped while stale and, re-rendered on 19 Dec 13:30, posts late at 14:07 without a refusal; June follows at 19:07.
+    - **Shift at 20 Dec 19:07 (32 days), teasers never re-rendered:** 0 refusals. The stale ones are skipped and the rest post on their slots.
+    - **Whole-queue sweeps after the 16 Dec 20:07 and 20 Dec 19:07 shifts:** 59 posts each, as with the old code, with 0 off-slot posts and 0 refusals.
+  - **Normal operation:** the reviewer's 16 scenarios post exactly what the old code posted. They are:
+    - on time, and one missed check;
+    - one or two 3 h holds;
+    - late re-renders, and a late teaser with its part two;
+    - owner requests at 20:00 and at 22:00;
+    - released process rows, and fixed-date Reels.
+  - **One behaviour change:** a real run now retires every out-of-season row in the due list, not only those before the post. The next run would retire them anyway.
+  - **Review (workflow wf_56052a91-7ea, two read-only reviewers):** both said to commit with fixes.
+    - **Fixed, the rule:** the first version counted the current slot's Reel. One missed slot plus the on-time Reel then refused and forced a whole-day shift, which re-dates the teasers again.
+    - **Fixed, a possible livelock:** process rows and fixed-date Reels counted, though the shift never moves them.
+    - **Fixed, nits:** a preflight exception, the message, gaps in the test, and doc wording (including applying the `--days N` the dry run printed).
+    - **Not changed (pre-existing, minor):** a single late Reel posts at the next :07 run, and the 5 h gap can then delay the following slot's post by a few hours.
+- **Push:** sent 12:34 UTC with the owner's line ("Mobile push requested"; 11 since 6 Dec), naming both deadlines and the Network secrets route. The form follows, last.
 - **How we'll know:**
   - At the handover, a `next` run before `--apply` prints the refusal and posts nothing (published.json unchanged).
   - After the shift, `next` posts nothing until the first slot, then one Reel per slot, each within its hour.

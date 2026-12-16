@@ -576,8 +576,9 @@ def cmd_next(a):
     """Post every scheduled item that is due (day <= today), oldest first, at most --max per run.
     With --asap the days are ignored: post the next ready item in schedule order, once at least
     --gap-hours have passed since the last post. Items that aren't ready are skipped with a warning.
-    If more than one ready item is past its slot (not_before), the queue is behind by more than a slot: nothing
-    posts, and it says to run tools/shift_queue.py --auto first (the outage rule: never catch up; 15 Dec review)."""
+    If ready Reels from two or more missed slots are waiting (a slot is missed once a later slot has begun), the
+    queue is behind by more than a slot: nothing posts, and it says to run tools/shift_queue.py --auto first (the
+    outage rule: never catch up; DIAGNOSIS 16 Dec). One missed slot still posts, late."""
     from datetime import date, datetime, timedelta, timezone
     schedule = json.loads(SCHEDULE.read_text())
     log = json.loads(LOG.read_text()) if LOG.exists() else []
@@ -600,9 +601,19 @@ def cmd_next(a):
         print(f"day {today}: nothing due" + (f"; next is day {left[0]['day']}" if left else "; schedule complete"))
         return
     entries = content_entries()
+    # a slot is a floating Reel's not_before (the rows tools/shift_queue.py --auto moves: kind reel, no fixed_date).
+    # The current slot is the latest one that has begun, posted or not; a ready Reel whose slot came before it
+    # missed its slot. One missed slot is an ordinary late run and still posts; two or more is an outage (16 Dec)
+    floating = lambda r: r.get("kind") == "reel" and bool(r.get("not_before")) and not r.get("fixed_date")
+
+    def slot(r):
+        d = datetime.fromisoformat(r["not_before"].replace("Z", "+00:00"))
+        return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    current = max((slot(r) for r in schedule if floating(r) and slot(r) <= now), default=None)
+    missed = lambda r: floating(r) and current is not None and slot(r) < current
     ready = []                                          # (item, folder): would post now, in schedule order
     for item in due:
-        if sum(1 for i, _ in ready if i.get("not_before")) > 1:
+        if sum(1 for i, _ in ready if missed(i)) > 1:
             break                                       # already a catch-up; checking the rest changes nothing
         if item.get("hold"):
             continue                                    # parked (see its note)
@@ -618,19 +629,25 @@ def cmd_next(a):
         if item.get("after") and tuple(item["after"]) not in done:
             continue                                    # a sequel waits for the post it follows
         folder = _find(item)
-        problem = check_item(item, folder, entries)
+        try:
+            problem = check_item(item, folder, entries)
+        except Exception as err:                        # a broken render elsewhere must not stop this run's post
+            problem = f"check failed: {err}"
         if problem:
             print(f"SKIP {item['entry']} {item['kind']} (day {item['day']}): {problem}")
             continue
         ready.append((item, folder))
-    late = [i for i, _ in ready if i.get("not_before")]  # ready, and its slot has passed
+    late = [i for i, _ in ready if missed(i)]
     if len(late) > 1:
-        # more than one slot's Reel is ready and overdue: the queue is behind by more than a slot (an outage).
+        # Reels from two or more missed slots are ready: the queue is behind by more than a slot (an outage).
         # Posting now would catch up in list order at --gap-hours apart, off the slots, with seasonal Reels and
         # dated teasers on the wrong days. Never catch up: the shift moves every row later by whole days first
-        print("CATCH-UP REFUSED: more than one Reel is ready and past its slot ("
-              + ", ".join(f"{i['entry']} {i['not_before']}" for i in late) + "), so the queue is behind by more than "
-              "a slot. Run python3 tools/shift_queue.py --auto, read it, then --apply, commit and push before posting.")
+        oldest = min((slot(r) for r in due if missed(r) and not r.get("hold") and not out_of_season(r, now)),
+                     default=current)
+        print("CATCH-UP REFUSED: Reels that missed their slots are ready ("
+              + ", ".join(f"{i['entry']} {i['not_before']}" for i in late) + f"; the oldest unposted slot is "
+              f"{oldest:%Y-%m-%dT%H:%M:%SZ}), so the queue is behind by more than a slot. Run python3 "
+              "tools/shift_queue.py --auto, read it, then --apply, commit and push before posting.")
         return
     posted = 0
     for item, folder in ready:

@@ -72,7 +72,7 @@ hook on frame 1 + push-in → close-up of the gag + setup line → punchline →
 
 ## 4. Schedule (`content/schedule.json`)
 
-Day 1 = Oct 18. The daily run posts whatever is due, so a missed day catches up.
+Day 1 = Oct 18. Since November each row's slot is its `not_before`. A missed day doesn't catch up: after an outage the queue shifts by whole days (docs/ROUTINE.md step 4).
 
 | Day | Posts |
 |---|---|

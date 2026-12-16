@@ -33,7 +33,7 @@ python -m atlas planet "Biscuit" --by @their_handle
 python -m atlas launch --file content/halloween.json
 
 # with the official API configured (docs/PUBLISHING.md)
-python -m atlas next --base-url $BASE      # post everything due today (day 1 = 2026-10-18)
+python -m atlas next --asap --gap-hours 5 --max 1 --base-url $BASE   # post the slot's Reel; refuses to catch up (docs/ROUTINE.md)
 python -m atlas inbox --chart              # turn comment requests into planets
 
 python tests/test_smoke.py                 # smoke tests
