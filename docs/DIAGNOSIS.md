@@ -54,7 +54,7 @@ Newest first. Each entry gives the symptom (numbers), the hypotheses, the eviden
     - **Fixed, a possible livelock:** process rows and fixed-date Reels counted, though the shift never moves them.
     - **Fixed, nits:** a preflight exception, the message, gaps in the test, and doc wording (including applying the `--days N` the dry run printed).
     - **Not changed (pre-existing, minor):** a single late Reel posts at the next :07 run, and the 5 h gap can then delay the following slot's post by a few hours.
-- **Push:** sent 12:34 UTC with the owner's line ("Mobile push requested"; 11 since 6 Dec), naming both deadlines and the Network secrets route. The form follows, last.
+- **Push:** sent 12:32 UTC with the owner's line ("Mobile push requested"; 11 since 6 Dec), naming both deadlines and the Network secrets route. The form went out at 12:32, last and alone, and closed unanswered when the worker restarted (`tools/token_asks.py`: 28 forms, none refused).
 - **How we'll know:**
   - At the handover, a `next` run before `--apply` prints the refusal and posts nothing (published.json unchanged).
   - After the shift, `next` posts nothing until the first slot, then one Reel per slot, each within its hour.
