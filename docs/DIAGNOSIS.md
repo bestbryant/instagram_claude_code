@@ -34,7 +34,7 @@ Newest first. Each entry gives the symptom (numbers), the hypotheses, the eviden
   - **Hand check:** the first-slot holder matches a manual reading of the dry run at 17 Dec 19:07 (Eve), 20 Dec 19:07 (Noel), 20 Dec 19:37 (Eve) and 24 Dec 19:37 (Lode).
   - **Smoke test `test_outage_sweep_reads_the_shift_output`:** a fake shift tool covers the swap holder, the 6 h flag, a late and a retired Reel and both deadlines. The test also checks that the real tool's output still parses. It fails on three broken versions (ignoring the swap, ignoring retirements, no 6 h flag), and the whole suite passes.
   - **No review workflow:** the tool changes no content and nothing that posts (ROUTINE, "Keep it lean").
-- **Push:** sent about 12:15 UTC with the owner's line ("Mobile push requested"; 12 since 6 Dec), naming both deadlines and the Network secrets route. The form follows, last and alone.
+- **Push:** sent about 12:15 UTC with the owner's line ("Mobile push requested"; 12 since 6 Dec), naming both deadlines and the Network secrets route. The form went out at 12:15, last and alone, and closed unanswered when the worker restarted (`tools/token_asks.py`: 29 forms, none refused).
 - **How we'll know:**
   - Each review's sweep shows the same holders and deadlines unless the queue changes.
   - An "under 6 h" flag, a new extra re-render or a moved deadline shows up the same day, not when a reviewer stumbles on it.
