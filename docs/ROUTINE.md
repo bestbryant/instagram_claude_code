@@ -48,11 +48,16 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    the session in three weeks, so a form alone never reached them; 7 Dec: the form closes within the hour, and a
    phone push can be read hours later, so the push never points at the form alone). Once a day only, never hourly.
    Log its result in the review's DIAGNOSIS entry. While a seasonal Reel is queued, the review also projects the
-   outage forward (`python3 tools/shift_queue.py --auto --as-of <a later day>T12:15Z`, a dry run that never writes)
-   and states two days: the last the token can come back with every seasonal Reel posting by its `post_by`, and the
-   last with every one still posting in its season (`expires`). The push and the owner's line name both, by the
-   hourly check before each cutoff (10 Dec: 20 Dec for the five Christmas Reels; 14 Dec: by 20 Dec 19:00 UTC all
-   five post by 23 Dec, by 24 Dec 13:00 UTC all five still post, the last on 30 Dec). A Christmas Reel posted after
+   outage forward with `python3 tools/outage_sweep.py` (17 Dec). It runs the `shift_queue.py --auto --as-of` dry
+   run at every hourly check until the last season ends, takes about 30 s and never writes. It prints who holds the
+   first slot and what needs re-rendering, flags a re-render due less than 6 h after a return, and states two days:
+   the last the token can come back with every seasonal Reel posting by its `post_by`, and the last with every one
+   still posting in its season (`expires`). Fix any "under 6 h" flag that day. The push and the owner's line name
+   both days, by the hourly check before each cutoff (10 Dec: 20 Dec for the five Christmas Reels; 14 Dec: by
+   20 Dec 19:00 UTC all five post by 23 Dec, by 24 Dec 13:00 UTC all five still post, the last on 30 Dec). The
+   second is the sweep's 24 Dec 19:07 minus a 6 h margin: a secret that reaches the session late can take three
+   hourly runs, and missing this cutoff retires Eve, while missing 20 Dec by hours only sends Noel and June late,
+   still in season (17 Dec). A Christmas Reel posted after
    23 Dec reads against holiday traffic, so its 48 h read is flagged as confounded, not scored against the format.
    A Reel listed for re-render on every return day on which it still posts, for a reason the day can't change, is
    fixed and re-rendered then, not at the handover. Name the reason (a next stop that always lands before it or

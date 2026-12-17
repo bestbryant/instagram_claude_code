@@ -536,7 +536,54 @@ def test_proxy_auth_never_sends_a_token():
                 os.environ["IG_ACCESS_TOKEN"] = saved[3]
 
 
+def test_outage_sweep_reads_the_shift_output():
+    """tools/outage_sweep.py reads shift_queue's dry run at every hourly check (DIAGNOSIS 17 Dec): who holds the
+    first slot (a seasonal swap takes its partner's slot), re-renders due within 6 h of the check, late and
+    retired seasonal Reels, and the two deadlines (the last check before the first that misses each)."""
+    import subprocess
+    import tempfile
+    from datetime import datetime, timezone
+    sys.path.insert(0, str(ROOT / "tools"))
+    import outage_sweep
+    fake = '''import sys
+t = sys.argv[sys.argv.index("--as-of") + 1]
+print("next unposted row: 2026-11-18T20:00:00Z; behind by 2 day(s); it moves to 2026-12-20T20:00:00Z")
+print("a     2026-12-18T20:00:00Z -> 2026-12-20T20:00:00Z")
+print("t     2026-12-18T22:00:00Z -> 2026-12-20T22:00:00Z")
+if t < "2026-12-20T19:30Z":
+    print("  seasonal: s 2026-12-23T20:00:00Z <-> a 2026-12-20T20:00:00Z (post by 2026-12-23)")
+elif t < "2026-12-20T21:30Z":
+    print("  WARNING: s goes late (0 slot(s) by post_by 2026-12-23 for 1 seasonal Reels); in season until 2026-12-24")
+else:
+    print("  WARNING: s must post by 2026-12-23 (in season until 2026-12-24) and no ordinary Reel is early enough "
+          "to swap with; retired (held, out of season), its slot stays empty")
+print("dry run (add --apply to write). Would need re-renders: t")
+'''
+    utc = timezone.utc
+    with tempfile.TemporaryDirectory() as tmp:
+        shift = Path(tmp) / "shift.py"
+        shift.write_text(fake)
+        rows, by_post_by, in_season = outage_sweep.sweep(datetime(2026, 12, 20, 12, 0, tzinfo=utc),
+                                                         datetime(2026, 12, 20, 22, 30, tzinfo=utc), shift)
+    spans = [(f"{a:%H:%M}", f"{b:%H:%M}", key) for a, b, key, _ in rows]
+    assert spans == [("12:07", "15:07", ("s", ("t",), (), (), ())),       # t's slot (22:00) is over 6 h away
+                     ("16:07", "19:07", ("s", ("t",), ("t",), (), ())),   # now under 6 h
+                     ("20:07", "21:07", ("a", ("t",), ("t",), ("s",), ())),
+                     ("22:07", "22:07", ("a", ("t",), ("t",), (), ("s",)))], spans
+    assert (f"{by_post_by:%H:%M}", f"{in_season:%H:%M}") == ("19:07", "21:07")
+    # the real tool's output still parses: whenever it shifts, the sweep finds the first slot's holder
+    now = datetime.now(utc)
+    out = subprocess.run([sys.executable, str(ROOT / "tools" / "shift_queue.py"), "--auto", "--as-of",
+                          f"{now:%Y-%m-%dT%H:%MZ}"], capture_output=True, text=True, check=True).stdout
+    p = outage_sweep.project(now)
+    if "it moves to" in out:
+        assert p["days"] and p["first"] and p["holder"], out
+    if "Would need re-renders:" in out:
+        assert p["rerender"], out
+
+
 if __name__ == "__main__":
+    test_outage_sweep_reads_the_shift_output()
     test_proxy_auth_never_sends_a_token()
     test_out_of_season_reels_never_post()
     test_next_refuses_a_catch_up()

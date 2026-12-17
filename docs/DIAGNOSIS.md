@@ -2,6 +2,43 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-17 daily review (12:15 UTC): day thirty without the token; the projection now covers every hourly check
+
+- **Numbers:** about 718 h since Lull (17 Nov 14:11 UTC), the last post; 59 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message: a scan of every user-role text since the 16 Dec form finds 0 candidates. The 54 entries are:
+  - 25 GitHub notices and 24 hourly triggers;
+  - 3 worker-restart and interruption notices, one of which closed the 16 Dec form;
+  - the workflow reference and an ultracode reminder.
+
+  `tools/token_asks.py`: 28 forms in all, the latest 16 Dec 12:32, all closed unanswered, none refused. Pushes: 11 (6-16 Dec), unanswered.
+- **Restarts:** every hourly run from 16 Dec 13:07 to today's 12:07 started on a fresh container (uptime under a minute). Each time the voice libraries imported, the voice cache was there, the smoke tests passed and 0 Reels needed rendering. The repo stayed clean at 6e0c2d4 until today's commit.
+- **Guard:** today's dry run of the hourly command prints "CATCH-UP REFUSED" naming 010 (14 Dec 14:00) and 034 (14 Dec 20:00), with the oldest unposted slot 18 Nov 20:00, as it should before a shift.
+- **Shift (dry run):** 29 days, as predicted. The first slot is today 20:00, held by Eve, fresh since 15 Dec. Noel 18 Dec 14:00, June 19, Crumb 20 and Lode 23. Teasers 018 and 046 need re-renders.
+- **Finding:** the daily projection samples a handful of hand-picked return times. The 14 Dec defect fell between samples: Eve held the first slot with 53 minutes for a re-render, and a reviewer found it, not the review. The 15 Dec review swept 7,587 projections, but with a script in the scratchpad, not the repo, so later reviews went back to a few `--as-of` runs.
+- **Change:** `tools/outage_sweep.py` runs the `shift_queue.py --auto --as-of` dry run at every hourly check (:07) until the last seasonal Reel's season ends, and prints one line per stretch of checks that give the same answer:
+  - who holds the first slot (a seasonal swap takes its partner's slot);
+  - the re-render list, flagging any Reel whose slot is less than 6 h after the check;
+  - the seasonal Reels that go late or retire;
+  - the two deadlines, each the last check before the first one that misses it.
+
+  It never writes and never calls the API; 251 checks take 32 s. ROUTINE now runs it in the daily review instead of hand-picked times and says to fix any "under 6 h" flag that day. It also states why the second deadline keeps a margin the first doesn't (below).
+- **Sweep, 17 Dec 13:07 to 6 Jan 23:07 (251 checks):**
+  - **No re-render ever lands within 6 h of a return.** The first slot always goes to a Reel that needs nothing:
+    - Eve to today's 19:07 check;
+    - Noel from 20:07 to 20 Dec 19:07;
+    - Eve from 20 Dec 20:07 to 24 Dec 19:07;
+    - Lode to 26 Dec 19:07, Noel to 31 Dec 19:07, June to 6 Jan 19:07, then Thaw.
+  - **Extra re-renders:** 048 Brolly from today's 20:07 check to 19 Dec 19:07, and 043 Fetch from 19 Dec 20:07 to 20 Dec 19:07, as ROUTINE says. Teasers 018 and 046 are on every list except the whole-week shifts (35, 42 and 49 days: 22-23 Dec, 29-30 Dec, 5-6 Jan), where their weekdays hold.
+  - **Deadlines:** the last check with all five posting by 23 Dec is 20 Dec 19:07, matching the owner's "by 20 Dec 19:00". The last with all five in season is 24 Dec 19:07; the owner's deadline stays 13:00, the 6 h margin set on 14 Dec, because a secret that reaches the session late can take three hourly runs. The margins differ on purpose: missing the 20 Dec cutoff by a few hours only sends Noel and June late (24 and 27 Dec), still in season, while missing the 24 Dec one retires Eve.
+  - **After that:** Eve retires from the 24 Dec 20:07 check, Crumb from 25 Dec 20:07, Lode from 26 Dec 20:07, Noel from 31 Dec 20:07 and June from 6 Jan 20:07.
+- **Evidence:**
+  - **Hand check:** the first-slot holder matches a manual reading of the dry run at 17 Dec 19:07 (Eve), 20 Dec 19:07 (Noel), 20 Dec 19:37 (Eve) and 24 Dec 19:37 (Lode).
+  - **Smoke test `test_outage_sweep_reads_the_shift_output`:** a fake shift tool covers the swap holder, the 6 h flag, a late and a retired Reel and both deadlines. The test also checks that the real tool's output still parses. It fails on three broken versions (ignoring the swap, ignoring retirements, no 6 h flag), and the whole suite passes.
+  - **No review workflow:** the tool changes no content and nothing that posts (ROUTINE, "Keep it lean").
+- **Push:** sent about 12:15 UTC with the owner's line ("Mobile push requested"; 12 since 6 Dec), naming both deadlines and the Network secrets route. The form follows, last and alone.
+- **How we'll know:**
+  - Each review's sweep shows the same holders and deadlines unless the queue changes.
+  - An "under 6 h" flag, a new extra re-render or a moved deadline shows up the same day, not when a reviewer stumbles on it.
+
 ## 2026-12-16 daily review (12:15 UTC): day twenty-nine without the token; `next` now refuses to catch up
 
 - **Numbers:** about 694 h since Lull (17 Nov 14:11 UTC), the last post; 57 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message: a scan of every user-role text since the 15 Dec review finds 0 candidates. The 58 entries are:
