@@ -38,6 +38,7 @@ Newest first. Each entry gives the symptom (numbers), the hypotheses, the eviden
 - **How we'll know:**
   - Each review's sweep shows the same holders and deadlines unless the queue changes.
   - An "under 6 h" flag, a new extra re-render or a moved deadline shows up the same day, not when a reviewer stumbles on it.
+- **17:07 UTC, container replaced:** the 17:07 run came up in a new container, not a restart. The voice packages were gone (`import kokoro_onnx` failed) and so was ~/.cache/atlas-tts (0 entries). The packages were reinstalled per ROUTINE; the voice model downloads itself at the next render, and nothing is queued to render. The transcript on disk now starts at 16:07, so `tools/token_asks.py` lists no forms; the 29-form total above stands, and later counts add to it (ROUTINE now says so). Token, secret and env var: still none. Repo clean at 5547fd0, smoke tests ok.
 
 ## 2026-12-16 daily review (12:15 UTC): day twenty-nine without the token; `next` now refuses to catch up
 
