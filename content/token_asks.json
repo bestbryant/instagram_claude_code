@@ -1,0 +1,10 @@
+{
+ "note": "Token requests (request_credential for graph.instagram.com), kept because the transcript on disk is lost when the container is replaced. Times, hosts and outcomes only; never a secret. Update with: python3 tools/token_asks.py --record",
+ "baseline": {
+  "count": 29,
+  "through": "2026-12-17T12:16:00Z",
+  "outcome": "all closed unanswered, none declined",
+  "source": "DIAGNOSIS 17 Dec"
+ },
+ "asks": []
+}

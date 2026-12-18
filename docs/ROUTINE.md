@@ -74,10 +74,12 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    the next run resumes with leaves that request out, so a real ask looks like no ask (4-5 Dec: 13 real asks,
    one an hour, each run sure the last had never happened). If the tool lists an ask since today's review, don't
    ask again. If it lists none after the review has pushed, make the ask as that run's last call. Report an ask
-   only from the tool's output or the call's own result. The tool sees only this container's transcript: a
-   container replacement (not a restart) drops the earlier history from disk. On 17 Dec 17:07 the replacement also
-   took the voice packages and ~/.cache/atlas-tts, and the transcript now starts at 16:07, so totals are the last
-   DIAGNOSIS count (29 forms by 17 Dec 12:15) plus what the tool lists after that.
+   only from the tool's output or the call's own result. A container replacement (not a restart) drops the
+   transcript's earlier history from disk (17 Dec 17:07: it then started at 16:07, and the replacement also took
+   the voice packages and ~/.cache/atlas-tts). So the asks are also kept in content/token_asks.json, committed:
+   a baseline of 29 forms by 17 Dec 12:16 plus each ask recorded since. In the run after the review, verify with
+   `python3 tools/token_asks.py --since <today> --record` and commit the ledger with the entry's form outcome.
+   The tool merges the ledger with the transcript and prints the total; quote that total (18 Dec).
    **Token life:** long-lived tokens last about 60 days. On Mondays, and at the handover, run
    `python -m atlas token --refresh`. It checks the token, extends it about 60 days, and records the expiry date
    (never the token) in content/token_status.json. If it fails, or says the refresh returned a new token, or fewer

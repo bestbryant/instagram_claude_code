@@ -582,7 +582,51 @@ print("dry run (add --apply to write). Would need re-renders: t")
         assert p["rerender"], out
 
 
+def test_token_asks_survive_a_lost_transcript():
+    """tools/token_asks.py keeps asks in a committed ledger, so a container replacement that drops the transcript
+    can't make 29 real asks read as none (DIAGNOSIS 18 Dec). Asks before the baseline aren't counted twice, a
+    recorded open ask takes its outcome later, and a lost transcript doesn't undo a recorded outcome."""
+    import subprocess
+    import tempfile
+
+    def use(i, t):
+        return {"timestamp": t, "message": {"content": [{"type": "tool_use", "id": f"c{i}",
+                "name": "mcp__claude-code-remote__request_credential", "input": {"host": "graph.instagram.com"}}]}}
+
+    def res(i, text):
+        return {"message": {"content": [{"type": "tool_result", "tool_use_id": f"c{i}", "content": text}]}}
+
+    closed = "Tool call not completed: the approval request was still unanswered"
+    with tempfile.TemporaryDirectory() as tmp:
+        tx, ledger = Path(tmp) / "t.jsonl", Path(tmp) / "ledger.json"
+        ledger.write_text(json.dumps({"baseline": {"count": 29, "through": "2026-12-17T12:16:00Z",
+                                                   "source": "DIAGNOSIS 17 Dec"}, "asks": []}))
+
+        def run(*extra):
+            return subprocess.run([sys.executable, str(ROOT / "tools" / "token_asks.py"), "--glob", str(tx),
+                                   "--ledger", str(ledger), *extra], capture_output=True, text=True, check=True).stdout
+
+        # an ask already in the baseline (17 Dec 12:15) and today's, still open
+        tx.write_text("\n".join(json.dumps(e) for e in [use(1, "2026-12-17T12:15:30Z"), res(1, closed),
+                                                         use(2, "2026-12-18T12:20:00Z")]))
+        out = run("--record")
+        assert "total: 30 forms" in out, out
+        assert [a["id"] for a in json.loads(ledger.read_text())["asks"]] == ["c2"]
+        # next hour: the form closed unanswered; recording updates it
+        tx.write_text(tx.read_text() + "\n" + json.dumps(res(2, closed)))
+        run("--record")
+        assert json.loads(ledger.read_text())["asks"][0]["outcome"].startswith("closed unanswered")
+        # the container is replaced: the transcript is gone, the ledger still has the ask and its outcome
+        tx.write_text("")
+        out = run("--since", "2026-12-18")
+        assert "2026-12-18 12:20 UTC  graph.instagram.com  closed unanswered" in out, out
+        assert "total: 30 forms" in out and "declined since then: 0" in out, out
+        run("--record")
+        assert json.loads(ledger.read_text())["asks"][0]["outcome"].startswith("closed unanswered")
+
+
 if __name__ == "__main__":
+    test_token_asks_survive_a_lost_transcript()
     test_outage_sweep_reads_the_shift_output()
     test_proxy_auth_never_sends_a_token()
     test_out_of_season_reels_never_post()
