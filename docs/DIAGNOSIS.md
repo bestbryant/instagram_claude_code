@@ -2,7 +2,7 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
-## 2026-12-18 daily review (12:20 UTC): day thirty-one without the token; the form count now survives a container replacement
+## 2026-12-18 daily review (12:12 UTC): day thirty-one without the token; the form count now survives a container replacement
 
 - **Numbers:** about 742 h since Lull (17 Nov 14:11 UTC), the last post; 61 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. The transcript on disk starts at 17 Dec 16:07 and holds 0 candidates: every user-role text is a GitHub notice carrying a notification pointer, the workflow reference or an ultracode reminder. The 13:07-15:07 runs before it had none either. 24 hourly triggers since the last review (17 Dec 13:07 to today's 12:07). Forms: 29 in all, the latest 17 Dec 12:15, none declined (`tools/token_asks.py`, from the new ledger; the transcript holds none). Pushes: 12 (6-17 Dec), unanswered.
 - **Restarts:** the 17 Dec 17:07 container replacement is logged above. Every run since 18:07 restarted on the same disk (uptime under a minute): the voice packages imported, the voice cache stayed empty (the model downloads at the next render), the smoke tests passed and 0 Reels needed rendering. Repo clean at ca5ff54 until today's commit.
@@ -20,7 +20,7 @@ Newest first. Each entry gives the symptom (numbers), the hypotheses, the eviden
   - The real tool prints 29 forms today.
   - **No review workflow:** no content or posting change (ROUTINE, "Keep it lean").
 - **Not done:** an environment setup script to reinstall the voice packages after a replacement. Proposing one shows the owner an approval prompt beside the token ask, and it would hold the run open before the form. The pip install takes about a minute at the handover, and ROUTINE already covers it.
-- **Push:** sent about 12:25 UTC with the owner's line in the same message ("Mobile push requested"; 13 since 6 Dec), naming both deadlines and the Network secrets route. The form goes out after this commit, last and alone; the next run records its outcome.
+- **Push:** sent about 12:12 UTC with the owner's line in the same message ("Mobile push requested"; 13 since 6 Dec), naming both deadlines and the Network secrets route. The form goes out after this commit, last and alone; the next run records its outcome.
 - **How we'll know:** tomorrow's review quotes the tool's total (30 once today's form is recorded), and a replacement before then leaves the count intact.
 
 ## 2026-12-17 daily review (12:15 UTC): day thirty without the token; the projection now covers every hourly check
