@@ -6,5 +6,12 @@
   "outcome": "all closed unanswered, none declined",
   "source": "DIAGNOSIS 17 Dec"
  },
- "asks": []
+ "asks": [
+  {
+   "id": "toolu_01BDgNPc93VoUcc1k3DriSH9",
+   "time": "2026-12-18T12:13:20.840Z",
+   "host": "graph.instagram.com",
+   "outcome": "closed unanswered (not a refusal)"
+  }
+ ]
 }

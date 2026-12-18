@@ -20,7 +20,7 @@ Newest first. Each entry gives the symptom (numbers), the hypotheses, the eviden
   - The real tool prints 29 forms today.
   - **No review workflow:** no content or posting change (ROUTINE, "Keep it lean").
 - **Not done:** an environment setup script to reinstall the voice packages after a replacement. Proposing one shows the owner an approval prompt beside the token ask, and it would hold the run open before the form. The pip install takes about a minute at the handover, and ROUTINE already covers it.
-- **Push:** sent about 12:12 UTC with the owner's line in the same message ("Mobile push requested"; 13 since 6 Dec), naming both deadlines and the Network secrets route. The form goes out after this commit, last and alone; the next run records its outcome.
+- **Push:** sent about 12:12 UTC with the owner's line in the same message ("Mobile push requested"; 13 since 6 Dec), naming both deadlines and the Network secrets route. The form went out at 12:13, last and alone, and closed unanswered when the worker restarted (`tools/token_asks.py --record` at 13:07: 30 forms, none declined; the ledger now holds it).
 - **How we'll know:** tomorrow's review quotes the tool's total (30 once today's form is recorded), and a replacement before then leaves the count intact.
 
 ## 2026-12-17 daily review (12:15 UTC): day thirty without the token; the projection now covers every hourly check
