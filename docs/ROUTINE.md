@@ -101,7 +101,9 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    readable and nothing that matters may sit below the red 75% line.
    Then release the Reel (`python3 tools/add_batch.py --release ID...`), commit and push. The narrator and the
    transcriber need `kokoro-onnx`, `faster-whisper` and `soundfile`; `pip install` them if the import fails. The
-   voice model downloads itself into ~/.cache/atlas-tts.
+   voice model downloads itself into ~/.cache/atlas-tts. Without kokoro-onnx a narrated Reel (B, C, E) now
+   stops with the pip command (render_ids prints `failed: <id>`); it used to render with the ambient bed only and
+   pass preflight and QA, which skipped the transcript (DIAGNOSIS 19 Dec).
    When atlas/captions.py or an entry's caption changes, run `python3 tools/recaption.py --write`.
 4. **Post.** The rate is two a day, at 14:00 and 20:00 UTC; each row's slot is its `not_before` in
    content/schedule.json. Commit and push first, because the video is served from the pushed commit. Then run:
@@ -250,7 +252,8 @@ runs later, do these steps in order, so that only one session ever runs the rout
 2. Shift and re-render as in step 2 above, then commit and push.
 3. Create one new operator session in the same environment (create_session). That session can see
    `IG_ACCESS_TOKEN`. Its first message: "You run the hourly routine for @atlas.in.elsewhere. Read
-   docs/ROUTINE.md and the files it names. First run `python -m atlas token --refresh`, which proves the token
+   docs/ROUTINE.md and the files it names. First run `pip install -q kokoro-onnx faster-whisper soundfile`
+   (a new container lacks them), then `python -m atlas token --refresh`, which proves the token
    works and starts its 60-day clock, then do this hour's run. The queue was already shifted for the outage at
    <time> (commit <sha>), and <ids> were re-rendered and checked, so don't shift it again unless `next` prints CATCH-UP REFUSED."
 4. Create a scheduled task that fires into that session (create_trigger with `persistent_session_id` set to it,

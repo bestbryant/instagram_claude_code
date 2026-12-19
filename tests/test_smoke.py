@@ -625,7 +625,35 @@ def test_token_asks_survive_a_lost_transcript():
         assert json.loads(ledger.read_text())["asks"][0]["outcome"].startswith("closed unanswered")
 
 
+def test_narrated_reel_refuses_without_voice():
+    """A narrated Reel (short version B, C or E, or an episode with voice) must not render or pass QA without
+    kokoro-onnx: it would fall back to the ambient bed, which passes preflight, and QA would skip the transcript
+    (DIAGNOSIS 19 Dec: all 59 queued Reels are narrated; a fresh container has no voice packages)."""
+    from atlas import voice
+    from atlas.reel import voiced
+    real = voice.available
+    try:
+        voice.available = lambda: False
+        assert voiced({"id": "t", "name": "T", "short": {"version": "A"}}) is False
+        assert voiced({"id": "t", "name": "T"}) is False
+        assert voiced({"id": "t", "name": "T", "episode": {"voice": False}}) is False
+        for e in ({"short": {"version": "B"}}, {"short": {"version": "C"}}, {"short": {"version": "E"}},
+                  {"episode": {"voice": True}}):
+            try:
+                voiced({"id": "t", "name": "T", **e})
+            except RuntimeError as err:
+                assert "pip install kokoro-onnx" in str(err), err
+            else:
+                raise AssertionError(f"{e} rendered without its narrator")
+        voice.available = lambda: True
+        assert voiced({"id": "t", "name": "T", "short": {"version": "E"}}) is True
+        assert voiced({"id": "t", "name": "T", "short": {"version": "A"}}) is False
+    finally:
+        voice.available = real
+
+
 if __name__ == "__main__":
+    test_narrated_reel_refuses_without_voice()
     test_token_asks_survive_a_lost_transcript()
     test_outage_sweep_reads_the_shift_output()
     test_proxy_auth_never_sends_a_token()

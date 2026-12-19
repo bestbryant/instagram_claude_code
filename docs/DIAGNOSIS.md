@@ -2,6 +2,40 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-19 daily review (12:29 UTC): day thirty-two without the token; a narrated Reel can no longer render without its narrator
+
+- **Numbers:** about 766 h since Lull (17 Nov 14:11 UTC), the last post; 63 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. Since yesterday's form (12:13), the transcript holds 25 GitHub notices, 24 task notifications, 3 worker-restart notices and 2 workflow references. One line, "[Request interrupted by user for tool use]" at 18 Dec 13:07:36, is not the owner. The harness wrote it when the worker restart closed the form: the tool result just before it reads "an approval request was still unanswered ... Nobody refused it". 24 hourly triggers since the last review (18 Dec 13:07 to today's 12:07). Forms: 30 in all, the latest 18 Dec 12:13, none declined (`tools/token_asks.py`). Pushes: 13 (6-18 Dec), unanswered.
+- **Restarts:** every run restarted on the same disk (uptime under a minute). Each time the voice packages imported, the smoke tests passed, 0 Reels needed rendering and the repo stayed clean at d40127c. At 18 Dec 20:07, `git pull` got HTTP 503 six times in about 2 minutes. api.github.com answered 200 and nothing waited to push. The 21:07 pull worked.
+- **Guard:** the dry run of the hourly command prints "CATCH-UP REFUSED" naming 010 and 034, with the oldest unposted slot 18 Nov 20:00.
+- **Shift (dry run):** 31 days. The first slot is today 20:00, held by Noel (096), which needs nothing. June (098) 20 Dec 14:00, Crumb (102) 21 Dec 14:00, Lode (034) 22 Dec 14:00 and Eve (045) 23 Dec 20:00, all by 23 Dec. Re-render 018, 046 and 048.
+- **Sweep, 19 Dec 13:07 to 6 Jan 23:07 (25 s):** the same as yesterday's from 13:07 on.
+  - First slot: Noel to 20 Dec 19:07, Eve from 20 Dec 20:07 to 24 Dec 19:07, Lode to 26 Dec 19:07, Noel to 31 Dec 19:07, June to 6 Jan 19:07, then Thaw (076).
+  - Extra re-renders: 048 to 19 Dec 19:07, 043 from 19 Dec 20:07 to 20 Dec 19:07. No re-render falls under 6 h after a return.
+  - Deadlines: 20 Dec 19:07 (all five by 23 Dec) and 24 Dec 19:07 (all five in season). The owner's 20 Dec 19:00 and 24 Dec 13:00 stand. Tomorrow's review is the last before the first.
+- **Check:** nothing had rendered since the 17 Dec 17:07 replacement took the voice packages and model, and the handover starts by re-rendering 018 and 046 (plus 048 or 043). So Brumm (018) was rendered into the scratchpad (never output/) with the reinstalled packages.
+  - It took 473 s, including the 330 MB model download (under a minute).
+  - QA passed: FRESH, 7.38 MB, 18.2 s, word error rate 8.3% (missed "they're" and "Tomas").
+  - The model is now cached on this disk: it survives restarts, not a replacement.
+  - Hugging Face warned that this IP's anonymous downloads may be throttled or blocked; it served both models today.
+- **Finding:** with kokoro-onnx missing, `voiced()` in atlas/reel.py returned False for a narrated Reel instead of failing.
+  - The Reel then renders with only its ambient bed. That passes preflight (audible audio) and check_item, and tools/qa_reel.py skips the transcript, so it passes QA too.
+  - Run on today's Brumm with the package hidden, QA reported pass with no word error rate.
+  - All 59 queued Reels are narrated (49 E, 5 B, 5 C).
+  - The path is real. The 17 Dec replacement removed the package, and a run that re-rendered before reinstalling would have queued the teasers without their narrator. The environment-variable handover also starts a new session in a fresh container with no setup script.
+- **Change:** `voiced()` now raises with the pip command when a narrated Reel meets a missing kokoro-onnx; Reels that aren't narrated are unaffected.
+  - `tools/render_ids.py` prints "failed: <id>" after its retry, and no reel.mp4 or reel-entry.json is written, so the Reel stays stale and `next` skips it.
+  - `tools/qa_reel.py` stops instead of passing.
+  - ROUTINE notes the guard, and the new-session handover message now installs the packages first.
+- **Evidence:**
+  - **Smoke test `test_narrated_reel_refuses_without_voice`:** with the package hidden, B, C, E and voiced episodes raise, while A, unvoiced episodes and plain entries return False. With the package present, E is True.
+  - It fails on the old code ("{'short': {'version': 'B'}} rendered without its narrator"), and the whole suite passes.
+- **Review:** one read-only reviewer (workflow review-voice-guard) found nothing blocking.
+  - It traced every caller. Posting, inbox, stats, score, the shift, the sweep, `render_ids --list` and the GitHub workflow never reach `voiced()` or never meet a narrated entry, and all of them run with kokoro hidden.
+  - It confirmed the failure path writes no reel.mp4. It transcribed the 10 queued renders whose length matched silent timing, and every one has the narrator, so no voiceless render is waiting to post.
+  - It found one minor gap that predates this change. Re-rendering a request with `atlas planet --number` rebuilds it from the silent template and overwrites a hand-written voiced entry. No request is queued, so it went to BACKLOG Next, to fix before the first request after the handover.
+- **Push:** sent about 12:30 UTC with the owner's line in the same message ("Mobile push requested"; 14 since 6 Dec), naming both deadlines and the Network secrets route. The form goes out after this commit, last and alone; its outcome is recorded in the next run with `tools/token_asks.py --since 2026-12-19 --record`.
+- **How we'll know:** a render in a container without the package prints "failed: <id>" with the pip command, never "done", and tomorrow's review quotes the form total (31 once today's is recorded).
+
 ## 2026-12-18 daily review (12:12 UTC): day thirty-one without the token; the form count now survives a container replacement
 
 - **Numbers:** about 742 h since Lull (17 Nov 14:11 UTC), the last post; 61 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. The transcript on disk starts at 17 Dec 16:07 and holds 0 candidates: every user-role text is a GitHub notice carrying a notification pointer, the workflow reference or an ultracode reminder. The 13:07-15:07 runs before it had none either. 24 hourly triggers since the last review (17 Dec 13:07 to today's 12:07). Forms: 29 in all, the latest 17 Dec 12:15, none declined (`tools/token_asks.py`, from the new ledger; the transcript holds none). Pushes: 12 (6-17 Dec), unanswered.

@@ -54,7 +54,12 @@ def voiced(entry: dict) -> bool:
         return False
     if want:
         from . import voice
-        return voice.available()
+        if not voice.available():
+            # Without the narrator the Reel still gets its ambient bed, so it would pass preflight and QA
+            # (which skips the transcript) and post with no voice (DIAGNOSIS 19 Dec). Fail loudly instead.
+            raise RuntimeError(f"{entry.get('id', '?')} {entry.get('name', '')} is narrated, but kokoro-onnx isn't "
+                               "installed: pip install kokoro-onnx faster-whisper soundfile")
+        return True
     return False
 
 
