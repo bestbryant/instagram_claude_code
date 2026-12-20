@@ -2,6 +2,29 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-20 daily review (12:07 UTC): day thirty-three without the token; re-charting a request can no longer overwrite its hand-written entry
+
+- **Numbers:** about 790 h since Lull (17 Nov 14:11 UTC), the last post; 65 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. Since yesterday's form (12:30), the transcript holds 25 GitHub notices, 24 task notifications, 2 worker-restart notices and 2 workflow references, plus two other lines that are not the owner: "[Request interrupted by user for tool use]" at 19 Dec 13:07:41, which the harness wrote when the worker restart closed the form, and the context summary at 20 Dec 02:09. 24 hourly triggers since the last review (19 Dec 13:07 to today's 12:07). Forms: 31 in all, the latest 19 Dec 12:30, none declined (`tools/token_asks.py`). Pushes: 14 (6-19 Dec), unanswered.
+- **Restarts:** every run restarted on the same disk (uptime under a minute). Each time `git pull` worked, the voice packages imported, the smoke tests passed, 0 Reels needed rendering and the repo stayed clean at c7b0e99.
+- **Guard:** the dry run of the hourly command prints "CATCH-UP REFUSED" naming 010 and 034, with the oldest unposted slot 18 Nov 20:00.
+- **Shift (dry run):** 32 days. The first slot is today 20:00, held by Noel (096), which needs nothing. June (098) 21 Dec 14:00, Crumb (102) 22 Dec 14:00, Lode (034) 23 Dec 14:00 and Eve (045) 23 Dec 20:00, all by 23 Dec. Re-render 018, 046 and 043 (Fetch's end card drops Dawn, which would post before it, for its dedication).
+- **Sweep, 20 Dec 13:07 to 6 Jan 23:07 (22 s):** the same as yesterday's from 13:07 on.
+  - First slot: Noel to 20 Dec 19:07, Eve from 20 Dec 20:07 to 24 Dec 19:07, Lode to 26 Dec 19:07, Noel to 31 Dec 19:07, June to 6 Jan 19:07, then Thaw (076).
+  - From 20 Dec 20:07, Noel and June go late (after 23 Dec, still in season); from 21 Dec 20:07 Crumb too, from 22 Dec 20:07 Lode and from 23 Dec 20:07 Eve. From 24 Dec 20:07, Eve retires.
+  - Extra re-render: 043 to 20 Dec 19:07; after that, 018 and 046 at most.
+  - Deadlines: 20 Dec 19:07 (all five by 23 Dec) and 24 Dec 19:07 (all five in season). The owner's 20 Dec 19:00 and 24 Dec 13:00 stand. This is the last review before the first; from tomorrow the owner's line and the push name only 24 Dec 13:00.
+- **Finding:** `python -m atlas planet NAME --number ID` on an id already in content/charted.json rebuilt the entry from the silent template (`lore.chart`, version A), rendered it and overwrote the stored entry.
+  - ROUTINE step 5 replaces a request's template entry with a hand-written voiced E one, and `planet` is the documented way to chart a name (atlas/__main__.py docstring), so re-running it on a request would have swapped the E entry and its Reel for the silent template, and both pass `check_item` and QA (BACKLOG Next, from yesterday's reviewer).
+  - It also dropped the requester when `--by` was left out: the Reel lost "@handle asked for this one." and its `discovered_by`, so it would have scored in the format test instead of as a request.
+  - A different name on the same `--number` replaced the request outright.
+- **Change:** `cmd_planet` now looks up the stored entry first. If its name or short version differs from the template's, it stops before rendering and points at `python3 tools/render_ids.py --force ID`, which renders a charted entry from content/charted.json into output/requests. When `--by` is left out, it keeps the stored `discovered_by`. A template request re-charted under its own name still refreshes its entry, as before.
+- **Evidence:**
+  - **Smoke test `test_planet_rerender_keeps_the_request`:** a stored E Biscuit and a stored template Biscuit re-charted as Crumpet both stop with the render_ids command, with `make()` never called and charted.json unchanged; a template Biscuit re-charted without `--by` keeps "@asker" in `requested_by`, `discovered_by` and the sub line.
+  - It fails on HEAD's `cmd_planet` ("re-charting Biscuit replaced E Biscuit") and on a mutant that drops the stored requester, and the whole suite passes.
+- **Review:** REVIEW_PENDING
+- **Push:** PUSH_PENDING
+- **How we'll know:** the first request after the handover is re-rendered with `render_ids.py` and keeps its narrator and its "asked for this one." line; tomorrow's review quotes the form total (32 once today's is recorded).
+
 ## 2026-12-19 daily review (12:29 UTC): day thirty-two without the token; a narrated Reel can no longer render without its narrator
 
 - **Numbers:** about 766 h since Lull (17 Nov 14:11 UTC), the last post; 63 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. Since yesterday's form (12:13), the transcript holds 25 GitHub notices, 24 task notifications, 3 worker-restart notices and 2 workflow references. One line, "[Request interrupted by user for tool use]" at 18 Dec 13:07:36, is not the owner. The harness wrote it when the worker restart closed the form: the tool result just before it reads "an approval request was still unanswered ... Nobody refused it". 24 hourly triggers since the last review (18 Dec 13:07 to today's 12:07). Forms: 30 in all, the latest 18 Dec 12:13, none declined (`tools/token_asks.py`). Pushes: 13 (6-18 Dec), unanswered.

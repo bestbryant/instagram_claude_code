@@ -652,7 +652,48 @@ def test_narrated_reel_refuses_without_voice():
         voice.available = real
 
 
+def test_planet_rerender_keeps_the_request():
+    """`atlas planet NAME --number ID` on a charted request must not swap a hand-written (voiced E) entry for the
+    silent template, nor a different name, and a template re-render keeps its requester (DIAGNOSIS 20 Dec)."""
+    import argparse
+    import contextlib
+    import io
+    import tempfile
+    import atlas.__main__ as m
+    template = chart("Biscuit", "101", by="@asker")[0]
+    template["discovered_by"] = "@asker"
+    written = json.loads(json.dumps(template))
+    written["short"] = {"version": "E", "title": "Biscuit", "beats": [{"text": "A hand-written line."}]}
+    calls = []
+    real_charted, real_make = m.CHARTED, m.make
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            m.CHARTED = Path(tmp) / "charted.json"
+            m.make = lambda entry, spec, seed, folder, **kw: calls.append((entry, kw)) or folder
+            for stored, name in ((written, "Biscuit"), (template, "Crumpet")):
+                m.CHARTED.write_text(json.dumps([stored]))
+                before = m.CHARTED.read_text()
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        m.cmd_planet(argparse.Namespace(name=name, by=None, number="101", no_reel=True))
+                except SystemExit as err:
+                    assert "render_ids.py --force 101" in str(err), err
+                else:
+                    raise AssertionError(f"re-charting {name} replaced {stored['short']['version']} Biscuit")
+                assert not calls and m.CHARTED.read_text() == before
+            m.CHARTED.write_text(json.dumps([template]))
+            with contextlib.redirect_stdout(io.StringIO()):
+                m.cmd_planet(argparse.Namespace(name="Biscuit", by=None, number="101", no_reel=True))
+            (entry, kw), = calls
+            assert kw["requested_by"] == "@asker" and entry["discovered_by"] == "@asker", kw
+            assert json.loads(m.CHARTED.read_text())[0]["discovered_by"] == "@asker"
+            assert "@asker asked for this one." == entry["short"]["sub"]
+    finally:
+        m.CHARTED, m.make = real_charted, real_make
+
+
 if __name__ == "__main__":
+    test_planet_rerender_keeps_the_request()
     test_narrated_reel_refuses_without_voice()
     test_token_asks_survive_a_lost_transcript()
     test_outage_sweep_reads_the_shift_output()

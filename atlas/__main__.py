@@ -126,12 +126,21 @@ def next_number() -> str:
 
 def cmd_planet(a):
     from .lore import chart
-    entry, spec, seed = chart(a.name, a.number or (next_number() if a.by else None), by=a.by)
-    if a.by:
-        entry["discovered_by"] = a.by
-    folder = make(entry, spec, seed, OUT / "requests" / f"{entry['id']}-{slug(entry['name'])}", reel=not a.no_reel, by=a.by, requested_by=a.by)
     charted = json.loads(CHARTED.read_text()) if CHARTED.exists() else []
-    if any(e["id"] == entry["id"] for e in charted):     # a re-render of a queued request: keep its entry in step
+    stored = next((e for e in charted if a.number and e["id"] == a.number), None)
+    by = a.by or (stored or {}).get("discovered_by")     # a re-render keeps its requester and its "request" label
+    entry, spec, seed = chart(a.name, a.number or (next_number() if by else None), by=by)
+    if stored and (stored["name"] != entry["name"]
+                   or (stored.get("short") or {}).get("version") != entry["short"]["version"]):
+        # A hand-written request (voiced E, ROUTINE step 5) re-charted from the silent template would replace its
+        # entry and render, and still pass check_item and QA (DIAGNOSIS 19-20 Dec). Render it from its entry instead.
+        sys.exit(f"{stored['id']} {stored['name']} in content/charted.json is not the template's "
+                 f"{entry['name']} (version {(stored.get('short') or {}).get('version')}); re-charting would replace "
+                 f"it. Re-render it from its entry: python3 tools/render_ids.py --force {stored['id']}")
+    if by:
+        entry["discovered_by"] = by
+    folder = make(entry, spec, seed, OUT / "requests" / f"{entry['id']}-{slug(entry['name'])}", reel=not a.no_reel, by=by, requested_by=by)
+    if stored:     # a re-render of a queued template request: keep its entry in step
         CHARTED.write_text(json.dumps([entry if e["id"] == entry["id"] else e for e in charted], indent=2, ensure_ascii=False) + "\n")
     print(f"{entry['name']}: {entry['subtitle']} -> {folder.relative_to(ROOT)}")
 
