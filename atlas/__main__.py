@@ -60,6 +60,8 @@ SLIDES = ("1-cover.jpg", "2-detail.jpg", "3-punch.jpg", "4-page.jpg", "5-invite.
 
 
 def make(entry: dict, spec: Spec, seed: int, folder: Path, reel=True, by=None, requested_by=None) -> Path:
+    # a charted request re-rendered from its entry (tools/render_ids.py, prepare) keeps "Found for @handle"
+    by, requested_by = by or entry.get("discovered_by"), requested_by or entry.get("discovered_by")
     folder.mkdir(parents=True, exist_ok=True)
     for old in ("2-notes.jpg", "3-page.jpg", "4-guide.jpg"):
         (folder / old).unlink(missing_ok=True)
@@ -117,9 +119,17 @@ NUMBERS = ROOT / "content" / "numbers.json"
 
 
 def next_number() -> str:
-    """Requested planets get real atlas numbers, starting at 101."""
+    """Requested planets get real atlas numbers from 101 up, skipping any number already in a content file, the
+    schedule or the log: batches took 101 and 102 before any request came, and content/numbers.json didn't exist, so the
+    first request would have shared Vera's id and the second Crumb's (DIAGNOSIS 20 Dec)."""
     state = json.loads(NUMBERS.read_text()) if NUMBERS.exists() else {"next": 101}
+    taken = set(content_entries())
+    for f in (SCHEDULE, LOG):
+        if f.exists():
+            taken |= {r["entry"] for r in json.loads(f.read_text())}
     n = state["next"]
+    while f"{n:03d}" in taken:
+        n += 1
     NUMBERS.write_text(json.dumps({"next": n + 1}) + "\n")
     return f"{n:03d}"
 
@@ -134,9 +144,9 @@ def cmd_planet(a):
                    or (stored.get("short") or {}).get("version") != entry["short"]["version"]):
         # A hand-written request (voiced E, ROUTINE step 5) re-charted from the silent template would replace its
         # entry and render, and still pass check_item and QA (DIAGNOSIS 19-20 Dec). Render it from its entry instead.
-        sys.exit(f"{stored['id']} {stored['name']} in content/charted.json is not the template's "
-                 f"{entry['name']} (version {(stored.get('short') or {}).get('version')}); re-charting would replace "
-                 f"it. Re-render it from its entry: python3 tools/render_ids.py --force {stored['id']}")
+        sys.exit(f"{stored['id']} {stored['name']} (version {(stored.get('short') or {}).get('version')}) in "
+                 f"content/charted.json is not the template's {entry['name']} (version {entry['short']['version']}); "
+                 f"re-charting would replace it. Re-render it from its entry: python3 tools/render_ids.py --force {stored['id']}")
     if by:
         entry["discovered_by"] = by
     folder = make(entry, spec, seed, OUT / "requests" / f"{entry['id']}-{slug(entry['name'])}", reel=not a.no_reel, by=by, requested_by=by)

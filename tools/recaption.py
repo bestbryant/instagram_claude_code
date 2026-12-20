@@ -33,7 +33,7 @@ def main():
         folder, e = _find(row), entries.get(row["entry"])
         if folder is None or e is None:
             continue
-        by = e.get("requested_by")
+        by = e.get("discovered_by")     # charted requests carry their requester here (DIAGNOSIS 20 Dec)
         new = captions.reel(e, by) + "\n"
         old = (folder / "caption-reel.txt").read_text() if (folder / "caption-reel.txt").exists() else ""
         snap = folder / "reel-entry.json"

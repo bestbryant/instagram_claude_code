@@ -692,7 +692,40 @@ def test_planet_rerender_keeps_the_request():
         m.CHARTED, m.make = real_charted, real_make
 
 
+def test_request_numbers_skip_taken_ids():
+    """A request's number must never be one a content file, the schedule or the log already uses: batches took 101
+    (Vera) and 102 (Crumb) while content/numbers.json didn't exist (DIAGNOSIS 20 Dec)."""
+    import tempfile
+    import atlas.__main__ as m
+    taken = set(m.content_entries()) | {r["entry"] for r in json.loads(m.SCHEDULE.read_text())} \
+        | {r["entry"] for r in json.loads(m.LOG.read_text())}
+    real = m.NUMBERS
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            m.NUMBERS = Path(tmp) / "numbers.json"
+            first, second = m.next_number(), m.next_number()
+            assert first not in taken and second not in taken and int(first) >= 101 and int(second) > int(first), (first, second)
+            assert json.loads(m.NUMBERS.read_text())["next"] == int(second) + 1
+    finally:
+        m.NUMBERS = real
+
+
+def test_rerendered_request_keeps_its_credit():
+    """A charted request rendered from its entry (tools/render_ids.py, as ROUTINE step 5 does) keeps "Found for
+    @handle" in the captions that get posted (DIAGNOSIS 20 Dec)."""
+    import tempfile
+    import atlas.__main__ as m
+    entry, spec, seed = chart("Biscuit", "901", by="@asker")
+    entry["discovered_by"] = "@asker"
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = m.make(entry, spec, seed, Path(tmp) / "901-biscuit", reel=False)
+        for f in ("caption-reel.txt", "caption-carousel.txt"):
+            assert "Found for @asker." in (folder / f).read_text(), f
+
+
 if __name__ == "__main__":
+    test_request_numbers_skip_taken_ids()
+    test_rerendered_request_keeps_its_credit()
     test_planet_rerender_keeps_the_request()
     test_narrated_reel_refuses_without_voice()
     test_token_asks_survive_a_lost_transcript()
