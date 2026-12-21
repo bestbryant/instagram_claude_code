@@ -225,7 +225,12 @@ within seconds, so no new session is needed: the session already running the rou
      session writes auth_mode.json before its first refresh).
    - Any other 190 (expired, invalidated, wrong app) means the secret arrived but the token is bad: delete
      auth_mode.json and ask the owner for a fresh token at once with request_credential. Never quote the token.
-2. Run `python3 tools/shift_queue.py --auto`, read the dry run, then run it again with `--apply`. Commit and
+2. Run the full `python -m atlas stats` once (not `--recent 50`) before anything posts. It re-measures every Reel,
+   so the follower change since 17 Nov is shared by each Reel's reach gain across the outage, as on 4 Nov, and the
+   first Reel back starts with a clean follow credit. If the first pull after the gap is an hourly `--recent 50`
+   one, it measures only the newest Reel, and `atlas follows` reports that gap's rise as uncredited rather than
+   hand it all to that Reel (DIAGNOSIS 21 Dec). Commit content/stats.json and content/stats_history.jsonl with the shift.
+   Then run `python3 tools/shift_queue.py --auto`, read the dry run, then run it again with `--apply`. Commit and
    push before the next slot, or the shift has to move one more day. Apply with `--days N`, the N the dry run
    printed; if the first slot minus 30 minutes passes before the apply, read a fresh dry run instead (`--auto`
    then shifts one day more, with another re-render list). Until the shift is applied, `next` answers
@@ -234,10 +239,11 @@ within seconds, so no new session is needed: the session already running the rou
    `next` skips each one (a "SKIP ... stale" line) until it is re-rendered. Re-render
    and check each one (`tools/render_ids.py`, then `tools/qa_reel.py`) at least 6 h before its own slot
    (DIAGNOSIS 3 Dec, 9 Dec). One that holds the first slot after the shift is re-rendered first, straight after the
-   push, ahead of everything else. Eve takes the first slot on returns from 16 Dec 19:31 to 17 Dec 19:30 and from
-   20 Dec 19:31 to 24 Dec 19:30; since 15 Dec its end card is pre-rendered, so it is fresh there. The list is then
-   the re-dated teasers, plus 048 Brolly (17-19 Dec returns) or 043 Fetch (19-20 Dec returns), which lose a stop
-   only on those days, while Noel, which needs nothing, holds the first slot (DIAGNOSIS 14 and 15 Dec).
+   push, ahead of everything else. On returns from 21 Dec on, the first slot is held by Eve until 24 Dec 19:07 (its end card
+   pre-rendered on 15 Dec), Lode until 26 Dec 19:07, Noel until 31 Dec 19:07, June until 6 Jan 19:07, then Thaw
+   (076); none of them needs a re-render (sweep of 21 Dec). The list is then only the re-dated teasers, 018 and 046,
+   and not even those on 35-, 42- and 49-day shifts (returns from 22 Dec 20:07 to 23 Dec 19:07, 29 Dec 20:07 to
+   30 Dec 19:07 and 5 Jan 20:07 to 6 Jan 19:07), where the weekdays already match (DIAGNOSIS 14, 15 and 21 Dec).
 3. Change the hourly task's stored prompt (update_trigger on trig_01EWxa1i8G49fZoBaeGVPSiz) to "Hourly run:
    pull, then follow docs/ROUTINE.md." Its old wording names a scratch folder that no longer exists.
 4. Remove the Urgent item from docs/OWNER_TODO.md, log the handover in DIAGNOSIS, and tell the owner in one line.
@@ -249,12 +255,14 @@ the handover in this session as for a network secret, minus auth_mode.json (an e
 the steps below. Only if get_environment lists `IG_ACCESS_TOKEN` and this session still lacks it three hourly
 runs later, do these steps in order, so that only one session ever runs the routine:
 1. Disable the old hourly task (trig_01EWxa1i8G49fZoBaeGVPSiz) with update_trigger enabled=false.
-2. Shift and re-render as in step 2 above, then commit and push.
+2. Shift and re-render as in step 2 above, then commit and push. Leave the full stats pull to the new session,
+   which has the token.
 3. Create one new operator session in the same environment (create_session). That session can see
    `IG_ACCESS_TOKEN`. Its first message: "You run the hourly routine for @atlas.in.elsewhere. Read
    docs/ROUTINE.md and the files it names. First run `pip install -q kokoro-onnx faster-whisper soundfile`
    (a new container lacks them), then `python -m atlas token --refresh`, which proves the token
-   works and starts its 60-day clock, then do this hour's run. The queue was already shifted for the outage at
+   works and starts its 60-day clock, then the full `python -m atlas stats` once before anything posts (Handover
+   step 2), then do this hour's run. The queue was already shifted for the outage at
    <time> (commit <sha>), and <ids> were re-rendered and checked, so don't shift it again unless `next` prints CATCH-UP REFUSED."
 4. Create a scheduled task that fires into that session (create_trigger with `persistent_session_id` set to it,
    cron `8 * * * *`). Its prompt: "Hourly run: pull, then follow docs/ROUTINE.md." One session, woken hourly,

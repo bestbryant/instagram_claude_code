@@ -770,20 +770,29 @@ def reel_format(entry: dict) -> str:
     return "long" if entry.get("episode") else "postcard"
 
 
-def cmd_follows(a):
-    """Follow conversion per Reel (DIAGNOSIS 2 Nov 09:45 and 4 Nov). Every rise in the follower count between two
-    hourly snapshots is shared among Reels in proportion to each one's reach gain over the previous `--window`
-    hours; a part one and its part two ('003' and '003b') count as one unit. Falls (unfollows) are only totalled."""
+HISTORY = ROOT / "content" / "stats_history.jsonl"
+
+
+def follow_credit(hist, window=6, since=""):
+    """Share every rise in the follower count between two account snapshots among Reels in proportion to each one's
+    reach gain over the previous `window` hours; a part one and its part two ('003' and '003b') count as one unit.
+    Returns {"credit": {unit: follows}, "series", "gained", "lost", "unexplained", "gaps"}.
+
+    A rise across a gap longer than the window (the 2-4 Nov usage limit, the token outage from 17 Nov) built up over
+    the whole gap, so it is shared by reach gain across the gap, but only when the later pull re-measured every Reel
+    measured before the gap (a full `stats`, as on 4 Nov 23:08). After an hourly `stats --recent 50` pull the older
+    Reels' gains over the gap can't be seen, and the whole gap's follows would land on whatever posted last; such a
+    rise is counted in "gaps" and credited to no one (DIAGNOSIS 21 Dec)."""
     from bisect import bisect_right
     from datetime import datetime, timedelta
     ts = lambda s: datetime.fromisoformat(s)
-    hist = [json.loads(line) for line in (ROOT / "content" / "stats_history.jsonl").read_text().splitlines() if line.strip()]
     acct = sorted((h for h in hist if "followers" in h and "entry" not in h), key=lambda h: h["t"])
     unit = lambda e: e[:-1] if e.endswith("b") else e
-    series = {}                                                       # unit -> entry -> [(time, reach)]
+    series, measured = {}, {}                                         # unit -> entry -> [(time, reach)]; time -> Reels
     for h in hist:
         if h.get("kind") == "reel" and "t" in h:
             series.setdefault(unit(h["entry"]), {}).setdefault(h["entry"], []).append((ts(h["t"]), h.get("reach") or 0))
+            measured.setdefault(h["t"], set()).add(h["entry"])
     for u in series.values():
         for s in u.values():
             s.sort()
@@ -792,10 +801,10 @@ def cmd_follows(a):
         i = bisect_right([x[0] for x in s], t)
         return s[i - 1][1] if i else 0
 
-    credit, gained, lost, unexplained = {}, 0, 0, 0.0
+    credit, gained, lost, unexplained, gaps = {}, 0, 0, 0.0, 0
     for prev, cur in zip(acct, acct[1:]):
         d = (cur.get("followers") or 0) - (prev.get("followers") or 0)
-        if cur["t"] < a.since:
+        if cur["t"] < since:
             continue
         if d < 0:
             lost -= d
@@ -804,7 +813,13 @@ def cmd_follows(a):
             continue
         gained += d
         t1 = ts(cur["t"])
-        t0 = t1 - timedelta(hours=a.window)
+        t0 = t1 - timedelta(hours=window)
+        if ts(prev["t"]) < t0:                                        # a gap longer than the window
+            before = {e for t, ents in measured.items() if ts(t) <= ts(prev["t"]) for e in ents}
+            if not before <= measured.get(cur["t"], set()):
+                gaps += d
+                continue
+            t0 = ts(prev["t"])
         gains = {u: sum(max(0, reach_at(s, t1) - reach_at(s, t0)) for s in ents.values()) for u, ents in series.items()}
         total = sum(gains.values())
         if not total:
@@ -813,8 +828,18 @@ def cmd_follows(a):
         for u, g in gains.items():
             if g:
                 credit[u] = credit.get(u, 0) + d * g / total
+    return {"credit": credit, "series": series, "gained": gained, "lost": lost, "unexplained": unexplained, "gaps": gaps}
+
+
+def cmd_follows(a):
+    """Follow conversion per Reel (DIAGNOSIS 2 Nov 09:45 and 4 Nov): see follow_credit. Falls (unfollows) are only
+    totalled."""
+    hist = [json.loads(line) for line in HISTORY.read_text().splitlines() if line.strip()]
+    r = follow_credit(hist, a.window, a.since)
+    credit, series = r["credit"], r["series"]
     entries = content_entries()
-    print(f"follower rises {gained}, falls {lost}, unexplained (no Reel gaining reach) {unexplained:g}"
+    print(f"follower rises {r['gained']}, falls {r['lost']}, unexplained (no Reel gaining reach) {r['unexplained']:g}"
+          + (f", uncredited across a gap (older Reels not re-measured: run the full stats) {r['gaps']}" if r["gaps"] else "")
           + (f", since {a.since}" if a.since else ""))
     print(f"{'unit':6} {'name':12} {'reach':>6} {'follows':>8} {'per 1,000':>9}")
     for u in sorted(series, key=lambda u: -credit.get(u, 0)):

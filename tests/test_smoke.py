@@ -723,7 +723,30 @@ def test_rerendered_request_keeps_its_credit():
             assert "Found for @asker." in (folder / f).read_text(), f
 
 
+def test_follows_across_a_gap_need_a_full_pull():
+    """The follower rise across the token outage isn't credited to the first Reel after the handover just because an
+    hourly `stats --recent 50` pull measured only that Reel; a full pull still shares a gap's rise by reach gained
+    across it, as on 4 Nov (DIAGNOSIS 21 Dec)."""
+    import atlas.__main__ as m
+    before = [{"t": "2026-11-16T16:10:42+00:00", "entry": "072", "kind": "reel", "reach": 148},
+              {"t": "2026-11-17T16:10:42+00:00", "entry": "072", "kind": "reel", "reach": 148},
+              {"t": "2026-11-17T16:10:42+00:00", "followers": 22}]
+    late = "2026-12-21T20:08:00+00:00"
+    recent = before + [{"t": late, "entry": "045", "kind": "reel", "reach": 5}, {"t": late, "followers": 25}]
+    r = m.follow_credit(recent)
+    assert r["credit"] == {} and r["gaps"] == 3 and r["gained"] == 3, r
+    full = before + [{"t": late, "entry": "072", "kind": "reel", "reach": 300}] + recent[len(before):]
+    r = m.follow_credit(full)
+    assert r["gaps"] == 0 and abs(r["credit"]["072"] - 3 * 152 / 157) < 1e-9 and abs(r["credit"]["045"] - 3 * 5 / 157) < 1e-9, r
+    hourly = before + [{"t": "2026-11-17T17:10:00+00:00", "entry": "073", "kind": "reel", "reach": 20},
+                       {"t": "2026-11-17T17:10:00+00:00", "followers": 23}]
+    assert m.follow_credit(hourly)["credit"] == {"073": 1}                       # an ordinary hourly rise, as before
+    real = m.follow_credit([json.loads(x) for x in m.HISTORY.read_text().splitlines() if x.strip()])
+    assert real["gaps"] == 0 and real["gained"] == 22 and round(real["credit"]["003"], 2) == 6.27, real["credit"].get("003")
+
+
 if __name__ == "__main__":
+    test_follows_across_a_gap_need_a_full_pull()
     test_request_numbers_skip_taken_ids()
     test_rerendered_request_keeps_its_credit()
     test_planet_rerender_keeps_the_request()
