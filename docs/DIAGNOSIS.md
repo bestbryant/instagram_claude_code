@@ -26,8 +26,8 @@ Newest first. Each entry gives the symptom (numbers), the hypotheses, the eviden
   - On the real history the whole `atlas follows` table is unchanged, line for line, against HEAD's code (with and without `--since 2026-11-10`): 22 rises, 1 fall, 3 unexplained, Hush 6.27 follows (3.08 per 1,000). No past read moves.
   - Two mutants fail the test: dropping the gap check, and leaving every gap rise uncredited. The whole suite passes.
 - **Review:** no reviewer workflow. ROUTINE keeps those for work that changes what posts; this changes a measure and a handover step. The fix was checked against HEAD's output on the real history and by the two mutants.
-- **Push:** sent about 12:15 UTC with the owner's line in the same message ("Mobile push requested"; 16 since 6 Dec), naming the 24 Dec 13:00 UTC deadline and the Network secrets route. The form goes out after this commit, last and alone; its outcome is recorded in the next run (`tools/token_asks.py --since 2026-12-21 --record`).
-- **How we'll know:** at the handover the full stats pull runs before the first post, `atlas follows` shows no "uncredited across a gap" line, and Eve's follows come only from rises after it posts; tomorrow's review quotes the form total (33 once today's is recorded).
+- **Push:** sent about 12:15 UTC with the owner's line in the same message ("Mobile push requested"; 16 since 6 Dec), naming the 24 Dec 13:00 UTC deadline and the Network secrets route. The form went out at 12:15, last and alone, and closed unanswered when the worker restarted (`tools/token_asks.py --since 2026-12-21 --record` at 13:07: 33 forms, none declined; the ledger now holds it).
+- **How we'll know:** at the handover the full stats pull runs before the first post, `atlas follows` shows no "uncredited across a gap" line, and Eve's follows come only from rises after it posts; tomorrow's review quotes the form total (33 with today's).
 
 ## 2026-12-20 daily review (12:07 UTC): day thirty-three without the token; the first request after the handover would have shared Vera's number, and now can't
 
