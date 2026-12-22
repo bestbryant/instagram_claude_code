@@ -34,7 +34,7 @@ Newest first. Each entry gives the symptom (numbers), the hypotheses, the eviden
   - Older wording: ROUTINE's note on auth_mode.json said to write it only after `python -m atlas token` passes, which can't happen in proxy mode without it. It now says to write it, then keep it only if the check passes.
   - Older wording: the network-secret fallback pointed at a new-session message that never wrote auth_mode.json. Step 3 now has a secret variant that does.
   - The fixes for these were checked by the test and its mutants, not by a second reviewer.
-- **Push:** sent about 12:58 UTC with the owner's line in the same message ("Mobile push requested"; 17 since 6 Dec), naming the 24 Dec 13:00 UTC deadline and the Network secrets route. The form goes out last and alone; its outcome is recorded in the next run (`tools/token_asks.py --since 2026-12-22 --record`).
+- **Push:** sent about 12:24 UTC with the owner's line in the same message ("Mobile push requested"; 17 since 6 Dec), naming the 24 Dec 13:00 UTC deadline and the Network secrets route. The form goes out last and alone; its outcome is recorded in the next run (`tools/token_asks.py --since 2026-12-22 --record`).
 - **How we'll know:** at the handover `python -m atlas token` prints "token OK" and "first time this token works", and nothing asks the owner for a second token. The first Monday run at least 24 h later prints "refreshed: valid about 60 more days". Tomorrow's review quotes the form total (34 with today's).
 
 ## 2026-12-21 daily review (12:07 UTC): day thirty-four without the token; the first Reel back would have been credited with every follow since 17 Nov
