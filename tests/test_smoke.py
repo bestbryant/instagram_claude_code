@@ -520,7 +520,8 @@ def test_proxy_auth_never_sends_a_token():
                 pass
             publish.AUTH_MODE.write_text('{"mode": "proxy", "host": "graph.instagram.com"}')
             p = publish.Publisher(user_id="1", host="graph.instagram.com")
-            info = p.check_token(refresh=True)
+            info = p.check_token()
+            info.update(p.refresh_token())
             p.comment("123", "hello")
             assert info["same_token"] is None and info["days_left"] == 60, info
             for req in seen:
@@ -534,6 +535,118 @@ def test_proxy_auth_never_sends_a_token():
             publish.AUTH_MODE, publish.HOLD, urllib.request.urlopen = saved[:3]
             if saved[3] is not None:
                 os.environ["IG_ACCESS_TOKEN"] = saved[3]
+
+
+def test_token_refresh_waits_a_day_and_never_hides_a_working_token():
+    """Meta refreshes only tokens at least 24 h old, and the owner's token at the handover is new (DIAGNOSIS 22 Dec).
+    The first `token --refresh` records the day the token first worked and makes no refresh call; a refresh Meta
+    refuses (even with code 190) after /me passed still prints "token OK", sets no API_HOLD and keeps the dates;
+    a refresh that works records the expiry it gives. No real request is made: urlopen is faked throughout."""
+    import argparse
+    import contextlib
+    import io
+    import json as _json
+    import os
+    import tempfile
+    import urllib.error
+    import urllib.request
+    from datetime import datetime, timedelta, timezone
+    import atlas.__main__ as m
+    from atlas import publish
+    calls, mode = [], {"me": "ok", "refresh": "ok"}
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    dead = b'{"error": {"message": "Invalid OAuth access token.", "type": "OAuthException", "code": 190}}'
+
+    def fake_urlopen(req, timeout=None):
+        what = "refresh" if "refresh_access_token" in req.full_url else "me"
+        calls.append(req.full_url.split("?")[0].rsplit("/", 1)[-1])
+        if mode[what] == "refuse":
+            raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, io.BytesIO(dead))
+        if mode[what] == "error-200":
+            return Resp(dead)
+        if what == "refresh":
+            return Resp(b'{"access_token": "tok", "expires_in": 5184000}')
+        return Resp(b'{"id": "1", "username": "atlas.in.elsewhere"}')
+
+    def run(refresh=True):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            m.cmd_token(argparse.Namespace(refresh=refresh))
+        return out.getvalue()
+
+    env = {k: os.environ.get(k) for k in ("IG_ACCESS_TOKEN", "IG_USER_ID", "IG_GRAPH_HOST")}
+    saved = (m.TOKEN_STATUS, publish.AUTH_MODE, publish.HOLD, urllib.request.urlopen)
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            m.TOKEN_STATUS = Path(d) / "token_status.json"
+            publish.AUTH_MODE, publish.HOLD = Path(d) / "auth_mode.json", Path(d) / "API_HOLD"
+            urllib.request.urlopen = fake_urlopen
+            os.environ.update({"IG_ACCESS_TOKEN": "tok", "IG_USER_ID": "1"})
+            os.environ.pop("IG_GRAPH_HOST", None)
+            # a dead token: /me answers 190, so no "token OK", the 3 h hold, and no dates recorded
+            mode["me"] = "refuse"
+            try:
+                run(refresh=False)
+                raise AssertionError("a dead token must not pass")
+            except publish.GraphError:
+                pass
+            assert publish.HOLD.exists() and not m.TOKEN_STATUS.exists()
+            publish.HOLD.unlink()
+            mode["me"] = "ok"
+            # the handover runs the plain check: the first day the token works is recorded
+            calls.clear()
+            out = run(refresh=False)
+            st = _json.loads(m.TOKEN_STATUS.read_text())
+            assert "token OK" in out and "first time this token works" in out, out
+            assert calls == ["me"] and st["estimated"] and "checked_at" not in st, (calls, st)
+            # a --refresh within 24 h of that makes no refresh call
+            calls.clear()
+            out = run()
+            assert "token OK" in out and "refresh skipped" in out, out
+            assert calls == ["me"] and _json.loads(m.TOKEN_STATUS.read_text()) == st, calls
+            # so does a --refresh on a token never seen before
+            m.TOKEN_STATUS.unlink()
+            calls.clear()
+            out = run()
+            st = _json.loads(m.TOKEN_STATUS.read_text())
+            assert "token OK" in out and "refresh skipped" in out, out
+            assert calls == ["me"], calls
+            # two days on, Meta refuses the refresh with a 190: the token still works, so no alarm and no hold
+            st["first_ok_at"] = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat(timespec="seconds")
+            m.TOKEN_STATUS.write_text(_json.dumps(st))
+            calls.clear()
+            mode["refresh"] = "refuse"
+            out = run()
+            assert calls == ["me", "refresh_access_token"], calls
+            assert "token OK" in out and "refresh FAILED" in out and "not a dead token" in out, out
+            assert not publish.HOLD.exists(), "a refused refresh must not stop posting"
+            assert _json.loads(m.TOKEN_STATUS.read_text()) == st
+            # an error body sent with a 200 is no refresh either: not "0 days left", not "a NEW token"
+            mode["refresh"] = "error-200"
+            out = run()
+            assert "refresh FAILED" in out and "unexpected reply" in out and "NEW token" not in out, out
+            assert _json.loads(m.TOKEN_STATUS.read_text()) == st
+            # a refresh that works records the new expiry and keeps the first date
+            mode["refresh"] = "ok"
+            out = run()
+            st2 = _json.loads(m.TOKEN_STATUS.read_text())
+            assert "refreshed: valid about 60 more days" in out, out
+            assert st2["first_ok_at"] == st["first_ok_at"] and st2["days_left"] == 60 and not st2["estimated"], st2
+            assert "tok" not in m.TOKEN_STATUS.read_text().replace("token", ""), "the token is never stored"
+        finally:
+            m.TOKEN_STATUS, publish.AUTH_MODE, publish.HOLD, urllib.request.urlopen = saved
+            for k, v in env.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
 
 
 def test_outage_sweep_reads_the_shift_output():
@@ -746,6 +859,7 @@ def test_follows_across_a_gap_need_a_full_pull():
 
 
 if __name__ == "__main__":
+    test_token_refresh_waits_a_day_and_never_hides_a_working_token()
     test_follows_across_a_gap_need_a_full_pull()
     test_request_numbers_skip_taken_ids()
     test_rerendered_request_keeps_its_credit()

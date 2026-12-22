@@ -18,7 +18,8 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
   - (preferred) a **network secret** for `graph.instagram.com`, saved through the secure credential form
     (request_credential). The session's proxy adds it to each request as `Authorization: Bearer ...`, so no code
     ever sees it. `content/auth_mode.json` (`{"mode": "proxy", "host": "graph.instagram.com"}`) switches the
-    code to this mode; write it only once get_environment lists the secret and `python -m atlas token` passes.
+    code to this mode; write it once get_environment lists the secret (the check can't use the secret without it),
+    and keep it only if `python -m atlas token` then passes.
   - or the environment variable `IG_ACCESS_TOKEN`, which the owner sets in the cloud environment's settings. It
     wins over the network secret when both exist.
   Never print it, write it to a file in the repo, commit it, or ask the owner to paste it (or any key or
@@ -80,12 +81,19 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    a baseline of 29 forms by 17 Dec 12:16 plus each ask recorded since. In the run after the review, verify with
    `python3 tools/token_asks.py --since <today> --record` and commit the ledger with the entry's form outcome.
    The tool merges the ledger with the transcript and prints the total; quote that total (18 Dec).
-   **Token life:** long-lived tokens last about 60 days. On Mondays, and at the handover, run
-   `python -m atlas token --refresh`. It checks the token, extends it about 60 days, and records the expiry date
-   (never the token) in content/token_status.json. If it fails, or says the refresh returned a new token, or fewer
-   than 10 days are left, ask the owner for a fresh token in the daily review. With a network secret the code
+   **Token life:** long-lived tokens last about 60 days. At the handover run `python -m atlas token`: it checks
+   the token (/me) and records the day it first worked, with an expiry estimated 60 days on, in
+   content/token_status.json (dates only, never the token). On Mondays run `python -m atlas token --refresh`,
+   which extends it about 60 days and records the real expiry. Meta refreshes only tokens at least 24 h old, so
+   `--refresh` skips the call ("refresh skipped") until the token has worked for 24 h (DIAGNOSIS 22 Dec). A
+   "refresh FAILED" line under "token OK" is not a dead token: retry at the next run and never ask for a new
+   token on it alone. Ask the owner for a fresh token in the daily review only if /me fails (no "token OK"), or
+   the refresh says it returned a new token, or fewer than 10 days are left. With a network secret the code
    can't see whether a refresh changed the token. If calls start failing with code 190, ask for a fresh one by
    calling request_credential for `graph.instagram.com` (a secure form; the value never reaches the chat).
+   Whenever a new token is saved, for any reason, delete content/token_status.json before the first
+   `python -m atlas token` with it: the file can't tell tokens apart, and the old dates would skip the new
+   token's 24 h wait and carry the old expiry.
 2. **API hold.** If `content/API_HOLD` exists and its `until` is in the future, make no API calls this run (skip
    steps 4-6). Once it has expired, delete it and try once.
 3. **Render and check.** `python3 tools/render_ids.py --list` lists every unposted Reel, held ones included (out-of-season
@@ -212,19 +220,22 @@ the task.
 **As a network secret (the expected way, since 2 Dec).** The proxy adds a secret to this session's requests
 within seconds, so no new session is needed: the session already running the routine keeps it.
 1. Confirm get_environment lists a network secret for `graph.instagram.com`. Write content/auth_mode.json
-   (`{"mode": "proxy", "host": "graph.instagram.com"}`), then run `python -m atlas token --refresh`. If it
+   (`{"mode": "proxy", "host": "graph.instagram.com"}`), then run `python -m atlas token` (no `--refresh`: the
+   owner's token is new, and Meta refreshes only tokens at least 24 h old; the Monday runs refresh it). If it
    fails with code 190 straight away, the proxy may not have picked the secret up yet: wait a minute, delete
    content/API_HOLD, and retry once. If it still fails, read the error before giving up (DIAGNOSIS 5 Dec):
    - "Cannot parse access token" means the placeholder reached Instagram, so the proxy hasn't added the secret
      yet (the 2 Dec test with a dummy header gave this exact message). A secret saved through the form reaches
      this session within seconds, but the docs only promise that a *new* session picks up one saved in the
      environment's settings. Delete auth_mode.json and API_HOLD, and at each of the next three hourly runs, while
-     get_environment still lists the secret, write auth_mode.json and try the refresh once (delete the 3 h
+     get_environment still lists the secret, write auth_mode.json and try `python -m atlas token` once (delete the 3 h
      API_HOLD a 190 sets first: a secret that hasn't arrived is not a rate limit). If all three fail, delete
-     auth_mode.json, tell the owner, and use the new-session steps under "As an environment variable" (the new
-     session writes auth_mode.json before its first refresh).
-   - Any other 190 (expired, invalidated, wrong app) means the secret arrived but the token is bad: delete
-     auth_mode.json and ask the owner for a fresh token at once with request_credential. Never quote the token.
+     auth_mode.json, tell the owner, and use the new-session steps under "As an environment variable", with the
+     secret variant of the step 3 message (the new session writes auth_mode.json before its first token check).
+   - Any other 190 from the check itself (no "token OK": expired, invalidated, wrong app) means the secret
+     arrived but the token is bad: delete auth_mode.json and ask the owner for a fresh token at once with
+     request_credential. Never quote the token. A "refresh FAILED" line printed under "token OK" is not this
+     case: the token works (DIAGNOSIS 22 Dec).
 2. Run the full `python -m atlas stats` once (not `--recent 50`) before anything posts. It re-measures every Reel,
    so the follower change since 17 Nov is shared by each Reel's reach gain across the outage, as on 4 Nov, and the
    first Reel back starts with a clean follow credit. If the first pull after the gap is an hourly `--recent 50`
@@ -260,10 +271,14 @@ runs later, do these steps in order, so that only one session ever runs the rout
 3. Create one new operator session in the same environment (create_session). That session can see
    `IG_ACCESS_TOKEN`. Its first message: "You run the hourly routine for @atlas.in.elsewhere. Read
    docs/ROUTINE.md and the files it names. First run `pip install -q kokoro-onnx faster-whisper soundfile`
-   (a new container lacks them), then `python -m atlas token --refresh`, which proves the token
-   works and starts its 60-day clock, then the full `python -m atlas stats` once before anything posts (Handover
+   (a new container lacks them), then `python -m atlas token`, which proves the token works and records
+   the day it first worked (no refresh yet: Meta refreshes only tokens at least 24 h old), then the full `python -m atlas stats` once before anything posts (Handover
    step 2), then do this hour's run. The queue was already shifted for the outage at
    <time> (commit <sha>), and <ids> were re-rendered and checked, so don't shift it again unless `next` prints CATCH-UP REFUSED."
+   Secret variant (the fallback from step 1 of the network-secret handover, when this session never received the
+   secret): that session has no `IG_ACCESS_TOKEN`, so the message adds, before the token check: "The token is a
+   network secret for graph.instagram.com: first confirm get_environment lists it, then write content/auth_mode.json
+   as {"mode": "proxy", "host": "graph.instagram.com"}." Use it only while get_environment still lists the secret.
 4. Create a scheduled task that fires into that session (create_trigger with `persistent_session_id` set to it,
    cron `8 * * * *`). Its prompt: "Hourly run: pull, then follow docs/ROUTINE.md." One session, woken hourly,
    keeps its context between runs and costs far less than a new session every hour.

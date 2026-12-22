@@ -391,29 +391,67 @@ def queue_request(entry_id: str, by: str, now=None) -> str:
 TOKEN_STATUS = ROOT / "content" / "token_status.json"
 
 
+TOKEN_MIN_AGE_H = 24   # Meta refreshes only tokens "at least 24 hours old" (refresh_access_token reference)
+TOKEN_DAYS = 60        # a new long-lived token lasts about 60 days (docs/PUBLISHING.md step 2)
+
+
 def cmd_token(a):
-    """Check the access token (and with --refresh extend it ~60 days); record when it expires, never the token."""
+    """Check the access token (/me) and, with --refresh, extend it about 60 days; record dates, never the token.
+
+    The first time a token works, its date goes in content/token_status.json (first_ok_at, with an expiry estimated
+    60 days on). --refresh skips the call until the token has worked for 24 h: Meta refreshes only tokens at least
+    24 h old, and the token the owner saves at the handover is new. A refresh Meta refuses after /me passed is
+    printed as a refresh failure under "token OK", never as a dead token (DIAGNOSIS 22 Dec)."""
     from datetime import datetime, timedelta, timezone
-    from .publish import Publisher
-    info = Publisher().check_token(refresh=a.refresh)
+    from .publish import GraphError, Publisher
+    pub = Publisher()
+    info = pub.check_token()
     print(f"token OK for @{info['username']} ({info['id']})")
-    if a.refresh:
-        now = datetime.now(timezone.utc)
-        status = {"checked_at": now.isoformat(timespec="seconds"), "days_left": info["days_left"],
-                  "expires_on": (now + timedelta(days=info["days_left"])).date().isoformat(),
-                  "same_token": info["same_token"]}
-        TOKEN_STATUS.write_text(json.dumps(status, indent=1) + "\n")
-        if info["same_token"] is None:
-            note = ("; the token is a network secret, so whether the refresh changed it can't be seen: if calls start "
-                    "failing with code 190, ask the owner to save a fresh one in the credential form")
-        elif not info["same_token"]:
-            note = "; the refresh returned a NEW token, so the IG_ACCESS_TOKEN setting needs updating"
-        else:
-            note = ""
-        print(f"refreshed: valid about {info['days_left']} more days (until about {status['expires_on']})" + note)
-    elif TOKEN_STATUS.exists():
-        st = json.loads(TOKEN_STATUS.read_text())
-        print(f"last refresh {st['checked_at'][:10]}: valid until about {st['expires_on']}")
+    now = datetime.now(timezone.utc)
+    st = json.loads(TOKEN_STATUS.read_text()) if TOKEN_STATUS.exists() else {}
+    if not st.get("first_ok_at") and st.get("checked_at"):
+        st["first_ok_at"] = st["checked_at"]   # a status from before 22 Dec: its refresh proves a day's age then
+    new = not st.get("first_ok_at")
+    if new:
+        st = {"first_ok_at": now.isoformat(timespec="seconds"),
+              "expires_on": (now + timedelta(days=TOKEN_DAYS)).date().isoformat(), "estimated": True}
+        TOKEN_STATUS.write_text(json.dumps(st, indent=1) + "\n")
+        print(f"first time this token works: recorded; valid until about {st['expires_on']} (estimated: "
+              f"{TOKEN_DAYS} days on; a refresh is possible from {TOKEN_MIN_AGE_H} h after now)")
+    first = datetime.fromisoformat(st["first_ok_at"])
+    ready = first + timedelta(hours=TOKEN_MIN_AGE_H)
+    if not a.refresh:
+        if st.get("checked_at"):
+            print(f"last refresh {st['checked_at'][:10]}: valid until about {st['expires_on']}")
+        elif not new:
+            print(f"never refreshed; first worked {st['first_ok_at'][:16]}Z: valid until about {st['expires_on']} "
+                  f"(estimated)")
+        return
+    if now < ready:
+        print(f"refresh skipped: this token first worked at {st['first_ok_at'][:16]}Z, under {TOKEN_MIN_AGE_H} h ago, "
+              f"and Meta refreshes only tokens at least {TOKEN_MIN_AGE_H} h old. It is valid until about "
+              f"{st['expires_on']}; refresh from {ready.isoformat(timespec='minutes')[:16]}Z (the Monday runs do).")
+        return
+    try:
+        r = pub.refresh_token()
+    except GraphError as e:
+        print(f"refresh FAILED, but the token works (/me passed above), so this is not a dead token: don't ask for a "
+              f"new one on this alone. {str(e)[:220]}. Valid until about {st['expires_on']}"
+              f"{' (estimated)' if st.get('estimated') else ''}; retry at the next run, and ask the owner for a "
+              f"fresh token only if /me fails or fewer than 10 days are left.")
+        return
+    st.update({"checked_at": now.isoformat(timespec="seconds"), "days_left": r["days_left"],
+               "expires_on": (now + timedelta(days=r["days_left"])).date().isoformat(),
+               "estimated": False, "same_token": r["same_token"]})
+    TOKEN_STATUS.write_text(json.dumps(st, indent=1) + "\n")
+    if r["same_token"] is None:
+        note = ("; whether the refresh changed the token can't be seen (a network secret, or a reply without it): if "
+                "calls start failing with code 190, ask the owner to save a fresh one in the credential form")
+    elif not r["same_token"]:
+        note = "; the refresh returned a NEW token, so the IG_ACCESS_TOKEN setting needs updating"
+    else:
+        note = ""
+    print(f"refreshed: valid about {r['days_left']} more days (until about {st['expires_on']})" + note)
 
 
 def cmd_inbox(a):

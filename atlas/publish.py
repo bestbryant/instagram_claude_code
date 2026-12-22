@@ -117,30 +117,49 @@ class Publisher:
         params["access_token"] = self.token
         return {}
 
-    def check_token(self, refresh=False):
-        """Who the token belongs to and, with refresh=True, extend it by about 60 days.
-
-        Long-lived Instagram Login tokens last about 60 days and must be refreshed while still valid (and at least
-        24 h old). Returns {"username", "id", "days_left", "same_token"} (the last two only when refreshed).
+    def check_token(self):
+        """Who the token belongs to ({"username", "id"}): a GET of /me, which fails (code 190) if the token is dead.
         Never returns, prints or stores the token itself."""
         me = self._call("GET", "me", fields="id,username")
-        out = {"username": me.get("username", ""), "id": me.get("id", "")}
-        if refresh:
-            if "graph.instagram.com" not in self.host:
-                raise GraphError("refresh_access_token is for Instagram Login tokens (graph.instagram.com) only")
-            q = {"grant_type": "ig_refresh_token"}
-            headers = self._auth(q)
-            url = f"https://{self.host}/refresh_access_token?" + urllib.parse.urlencode(q)
-            try:
-                with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as r:
-                    data = json.loads(r.read())
-            except urllib.error.HTTPError as e:
-                raise GraphError(f"refresh failed: {e.code} {e.read().decode(errors='replace')[:200]}") from None
-            out["days_left"] = int(data.get("expires_in", 0)) // 86400
-            # in proxy mode the code never sees the saved token, so it can't tell whether the refresh changed it
-            out["same_token"] = None if self.proxy else data.get("access_token") == self.token
-            data.clear()
-        return out
+        return {"username": me.get("username", ""), "id": me.get("id", "")}
+
+    def refresh_token(self):
+        """Extend the token by about 60 days. Returns {"days_left", "same_token"}; raises GraphError("refresh
+        failed: ...") if Meta refuses.
+
+        Meta refreshes only a long-lived token that is "at least 24 hours old but has not expired" (the
+        refresh_access_token reference), and doesn't say what a younger one gets: reports differ between the same
+        token handed back and an "Invalid OAuth access token" error, whose code is 190. So a refusal here says
+        nothing about whether the token works (check_token does), and it doesn't set API_HOLD, which would stop
+        posting for 3 h (DIAGNOSIS 22 Dec). Never returns, prints or stores the token itself."""
+        if "graph.instagram.com" not in self.host:
+            raise GraphError("refresh_access_token is for Instagram Login tokens (graph.instagram.com) only")
+        if not self.dry_run:
+            _check_hold()
+        q = {"grant_type": "ig_refresh_token"}
+        headers = self._auth(q)
+        url = f"https://{self.host}/refresh_access_token?" + urllib.parse.urlencode(q)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as r:
+                data = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            raise GraphError(f"refresh failed: {e.code} {e.read().decode(errors='replace')[:200]}") from None
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            raise GraphError(f"refresh failed: {type(e).__name__}") from None
+        # a 200 that isn't the documented reply (access_token, token_type, expires_in) is no refresh either: read as
+        # one, it would record 0 days left or "a NEW token", and the routine would throw a working token away
+        try:
+            days = int(data["expires_in"]) // 86400
+        except (TypeError, KeyError, ValueError):
+            days = 0
+        if days <= 0:
+            keys = sorted(data) if isinstance(data, dict) else type(data).__name__
+            raise GraphError(f"refresh failed: unexpected reply (keys {keys})")
+        # in proxy mode the code never sees the saved token, so it can't tell whether the refresh changed it;
+        # nor can it when the reply leaves the token out
+        same = None if self.proxy or "access_token" not in data else data["access_token"] == self.token
+        data.clear()
+        return {"days_left": days, "same_token": same}
 
     def _wait(self, container, timeout=600):
         start = time.time()
