@@ -858,7 +858,54 @@ def test_follows_across_a_gap_need_a_full_pull():
     assert real["gaps"] == 0 and real["gained"] == 22 and round(real["credit"]["003"], 2) == 6.27, real["credit"].get("003")
 
 
+def test_owner_scan_never_hides_an_owner_message():
+    """tools/owner_scan.py cuts known harness text out of each block and reports what's left, so an owner message
+    that shares a block with a notice, a task notification or a system reminder is still a candidate (the scratchpad
+    scan skipped all three shapes, DIAGNOSIS 23 Dec). An interrupt marker written just before a trigger's
+    notification is the trigger closing a form; one with no trigger behind it is flagged for reading."""
+    import subprocess
+    import tempfile
+
+    notice = ("The built-in GitHub MCP server has been retired. `gh api` works in this session ... Code search reads "
+              "each repository's default branch only, and GitHub allows only a few searches a minute, so write "
+              "precise queries.")
+    note = "<task-notification>\n<task-type>queued-remote-notifications</task-type>\n</task-notification>"
+    reminder = "<system-reminder>\n[SYSTEM NOTIFICATION - NOT USER INPUT]\n" + note + "\n</system-reminder>"
+    marker = "[Request interrupted by user for tool use]"
+
+    def user(t, text, **kw):
+        return {"type": "user", "timestamp": t, "message": {"content": [{"type": "text", "text": text}]}, **kw}
+
+    lines = [
+        {"type": "user", "timestamp": "2026-12-22T11:00:00.000Z", "message": {"content": "old owner words"}},
+        user("2026-12-22T13:07:30.000Z", notice, isMeta=True),
+        user("2026-12-22T13:07:31.000Z", "This session's worker process was restarted. If ...", isMeta=True),
+        user("2026-12-22T13:07:38.770Z", marker),
+        user("2026-12-22T13:07:38.779Z", note, origin={"kind": "task-notification"}),
+        user("2026-12-22T14:00:00.000Z", "This session is being continued from a previous conversation that ran out "
+             "of context. The summary below ... " + notice),
+        user("2026-12-22T15:00:00.000Z", "I saved the token\n\n" + reminder),
+        user("2026-12-22T15:01:00.000Z", notice + "\n\nstop posting for now"),
+        user("2026-12-22T15:02:00.000Z", reminder + "\nit's in Network secrets"),
+        user("2026-12-22T15:03:00.000Z", "are you there?\n" + note),
+        user("2026-12-22T16:00:00.000Z", marker),
+    ]
+    with tempfile.TemporaryDirectory() as tmp:
+        tx = Path(tmp) / "t.jsonl"
+        tx.write_text("\n".join(json.dumps(e) for e in lines) + "\n")
+        out = subprocess.run([sys.executable, str(ROOT / "tools" / "owner_scan.py"), "2026-12-22T12:00",
+                              "--transcript", str(tx)], capture_output=True, text=True, check=True).stdout
+    for words in ("I saved the token", "stop posting for now", "it's in Network secrets", "are you there?"):
+        assert any(line.startswith("CANDIDATE") and words in line for line in out.splitlines()), (words, out)
+    assert "owner candidates: 4" in out, out
+    assert "old owner words" not in out and "continued from a previous" not in out, out
+    assert "MARKER 2026-12-22T13:07:38.770Z (9 ms before a task notification: the trigger closed a form" in out, out
+    assert "MARKER 2026-12-22T16:00:00.000Z (no task notification after it: read it, may be the owner)" in out, out
+    assert "'github notice': 1" in out and "'worker restart': 1" in out and "'compaction summary': 1" in out, out
+
+
 if __name__ == "__main__":
+    test_owner_scan_never_hides_an_owner_message()
     test_token_refresh_waits_a_day_and_never_hides_a_working_token()
     test_follows_across_a_gap_need_a_full_pull()
     test_request_numbers_skip_taken_ids()

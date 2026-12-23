@@ -66,6 +66,12 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    stop as the shift would, and show over a sweep of `--as-of` runs that nothing else in the output moves (15 Dec:
    Eve, Elsewhere and Kess; 7,587 projections to 15 Jan, and the reviewer's 39,615 to 31 Mar). A teaser's weekday,
    or a stop lost only on some days (048, 043), depends on the day, so those still wait.
+   **Owner messages:** the review starts with `python3 tools/owner_scan.py <the last form's time>`. It reads this
+   session's transcript and prints as a CANDIDATE every piece of a user line that isn't known harness text: read
+   each one. It cuts system reminders, task notifications and the GitHub notice out of a block rather than
+   skipping the block, because an owner's words could share one with them (23 Dec: the scratchpad scan used until
+   then would have hidden them). Each "[Request interrupted by user for tool use]" prints as a MARKER: under a
+   second before a task notification means a trigger closed the form; anything else may be the owner.
    Order while blocked: write the entry; then, in one message, the owner's one-line result as text followed by the
    push; then commit and push; then the form, alone, as the last call. The line goes out before the commit, never
    between the commit and the form: on 9 and 10 Dec the form went straight out after the commit and the line was
