@@ -13,9 +13,13 @@ and reads what it prints:
   - the seasonal Reels that go late (after their post_by) or retire (out of season, never posted).
 It prints one line per stretch of checks that give the same answer, then the two days the daily review names:
 the last check at which every seasonal Reel still posts by its post_by, and the last at which every one still
-posts in its season. Read-only: it never writes content and never calls the API.
+posts in its season. Once those have passed (both read "none" from 24 Dec 20:07), it also prints each seasonal
+Reel's own last check before it retires, and the owner's deadline for it, 6 h earlier on the hour (ROUTINE: a
+secret that reaches the session late can take three hourly runs), so the review always has a deadline to name
+(24 Dec). Read-only: it never writes content and never calls the API.
 """
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -25,6 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SHIFT = ROOT / "tools" / "shift_queue.py"
 TIGHT = timedelta(hours=6)
+MARGIN = timedelta(hours=6)     # the owner's deadline is the last check minus this, on the hour (ROUTINE, 17 Dec)
 
 ROW = re.compile(r"^(\S+)\s+(\S+Z) -> (\S+Z)$")
 SEASONAL = re.compile(r"^  seasonal: (\S+) (\S+Z) <-> (\S+) (\S+Z) \((.*)\)$")
@@ -77,12 +82,18 @@ def checks(start, end):
 
 
 def sweep(start, end, shift=SHIFT):
+    """Returns the stretches, the two all-Reel deadlines, and per seasonal Reel the last check before the first
+    that retires it (None if even the first check retires it; Reels that never retire in the window are absent)."""
     rows, by_post_by, in_season = [], None, None
     ok_post_by = ok_season = True   # each deadline is the last check before the first one that misses it
+    last_before_retired, prev = {}, None
     for t in checks(start, end):
         p = project(t, shift)
         if p["first"] is None:
             continue
+        for e in p["retired"]:
+            last_before_retired.setdefault(e, prev)
+        prev = t
         key = (p["holder"], tuple(p["rerender"]), tuple(p["tight"]), tuple(sorted(p["late"])),
                tuple(sorted(p["retired"])))
         if rows and rows[-1][2] == key:
@@ -93,7 +104,22 @@ def sweep(start, end, shift=SHIFT):
         ok_season = ok_season and not p["retired"]
         by_post_by = t if ok_post_by else by_post_by
         in_season = t if ok_season else in_season
-    return rows, by_post_by, in_season
+    return rows, by_post_by, in_season, last_before_retired
+
+
+def owner_deadline(last_check):
+    """The time the owner's line and the push name: the last check minus the margin, on the hour."""
+    return (last_check - MARGIN).replace(minute=0)
+
+
+def names():
+    """Entry id -> name, for the deadline lines only."""
+    out = {}
+    for f in ("launch.json", "halloween.json", "names.json", "sequels.json", "charted.json"):
+        path = ROOT / "content" / f
+        if path.exists():
+            out.update({e["id"]: e.get("name", "") for e in json.loads(path.read_text()) if "id" in e})
+    return out
 
 
 def main():
@@ -103,7 +129,7 @@ def main():
                     "June's season ends on 6 Jan)")
     a = ap.parse_args()
     start = _iso(a.start) if a.start else datetime.now(timezone.utc)
-    rows, by_post_by, in_season = sweep(start, _iso(a.end))
+    rows, by_post_by, in_season, last_before_retired = sweep(start, _iso(a.end))
     for first, last, (holder, rer, tight, late, retired), p in rows:
         span = _z(first) if first == last else f"{_z(first)} .. {_z(last)}"
         print(f"{span}: {p['days']} days, first slot {_z(p['first'])} held by {holder}; re-render "
@@ -111,6 +137,14 @@ def main():
               + (f"; late {' '.join(late)}" if late else "") + (f"; retired {' '.join(retired)}" if retired else ""))
     print(f"last check with every seasonal Reel by its post_by: {_z(by_post_by) if by_post_by else 'none'}")
     print(f"last check with every seasonal Reel still in season: {_z(in_season) if in_season else 'none'}")
+    if last_before_retired:
+        name = names()
+        print(f"each seasonal Reel's last check before it retires (the owner's deadline is {MARGIN.seconds // 3600} h "
+              "earlier, on the hour; name the earliest still ahead):")
+        for e, last in sorted(last_before_retired.items(), key=lambda x: (x[1] is not None, x[1] or start)):
+            label = f"{e} {name.get(e, '')}".strip()
+            print(f"  {label}: " + (f"last check {_z(last)}, owner's deadline {_z(owner_deadline(last))}" if last
+                                     else "already retired at the first check"))
 
 
 if __name__ == "__main__":

@@ -2,6 +2,36 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-24 daily review (12:07 UTC): day thirty-seven without the token; from tonight the sweep would have given the push no deadline to name, with four Christmas Reels still savable
+
+- **Numbers:** about 886 h since Lull (17 Nov 14:11 UTC), the last post; 73 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. 24 hourly triggers since the last review (23 Dec 13:07 to today's 12:07). Forms: 35 in all, the latest 23 Dec 12:15, none declined (`tools/token_asks.py`). Pushes: 18 (6-23 Dec), unanswered.
+- **Owner scan** (`python3 tools/owner_scan.py 2026-12-23T12:15`): 25 GitHub notices, 24 task notifications, 2 worker-restart notices, 1 compaction summary, 1 skill load and 1 workflow reference (the harness loading the workflow guide at 11:07), and 1 interrupt marker (23 Dec 13:07:37.422, 10 ms before that hour's task notification, so the trigger closed the form). It also counted 24 trigger bodies. No owner candidates.
+- **Restarts:** every run started on a fresh worker on the same disk (uptime under a minute). Each time `git pull` worked, the voice packages imported, the smoke tests passed, 0 Reels needed rendering and the repo stayed clean at 3e87857.
+- **Guard:** the dry run of the hourly command prints "CATCH-UP REFUSED" naming 010 and 034, with the oldest unposted slot 18 Nov 20:00.
+- **Shift (dry run):** 36 days. The first slot is tonight 20:00, held by Eve (045) after a swap with Thaw (076), late but on the last day of her season. Lode (034) gets 25 Dec 14:00, Crumb (102) 26 Dec 14:00, Noel (096) 27 Dec 14:00 and June (098) 30 Dec 14:00, all late and all in season. Re-render 018 and 046 (teasers to Saturday and Thursday).
+- **Sweep, 24 Dec 13:07 to 6 Jan 23:07:** 36 days to 19:07 tonight (Eve at 20:00), then 37 from 20:07 (Eve retired, Lode holds 25 Dec 20:00), 38 from 25 Dec 20:07 (Crumb retired), 39 from 26 Dec 20:07 (Lode retired, Noel first), Noel first to 31 Dec 19:07, June to 6 Jan 19:07, then Thaw. 24 Dec 19:07 is still the last check with all five in season, so the owner's 13:00 held until today.
+- **Finding:** from Eve's last check tonight, the review would have had no deadline to give the owner, though four Christmas Reels can still be saved.
+  - The sweep printed only two deadlines, both for all seasonal Reels at once. Run as it will run from tonight (`--from 2026-12-24T20:07Z`), both read "none".
+  - ROUTINE named no deadline after 24 Dec 13:00, but the push must name one. Each of the other four has its own last chance: Crumb 25 Dec 19:07, Lode 26 Dec 19:07, Noel 31 Dec 19:07, June 6 Jan 19:07, after which each retires unposted.
+  - Today's deadline (13:00) passes about 20 minutes after the push goes out. A push read at 15:00 that says 13:00 reads as "too late", but a secret saved before the 19:07 check still posts Eve tonight.
+- **Change:**
+  - `tools/outage_sweep.py` now also prints each seasonal Reel's last check before it retires, and the owner's deadline for it: 6 h earlier, on the hour, ROUTINE's margin for a secret that reaches the session late.
+  - docs/ROUTINE.md: once the all-Reel days read "none", the push and the line name the earliest per-Reel deadline still ahead. If it is under an hour away when the push goes out, they name that Reel's last check (as the hour before it) "at the latest", plus the next Reel's deadline.
+  - Today that gives 19:00 for Eve and 25 Dec 13:00 for the other four.
+- **Evidence:**
+  - Run from now, the new lines give Eve's last check as 24 Dec 19:07, with an owner's deadline of 13:00. That is the deadline set by hand on 14 Dec, so the margin matches.
+  - Run from 20:07 tonight, where the old output read "none" twice, it lists:
+    - Eve: already retired.
+    - Crumb: 25 Dec 19:07 (deadline 13:00).
+    - Lode: 26 Dec 19:07 (13:00).
+    - Noel: 31 Dec 19:07 (13:00).
+    - June: 6 Jan 19:07 (13:00).
+  - The smoke test `test_outage_sweep_reads_the_shift_output` now checks three things: a Reel's last check before it retires, a sweep that starts after the all-Reel deadlines (both None, the Reel "already retired"), and the 6 h margin (19:07 gives 13:00).
+  - Three mutants fail it: recording the latest check instead of the first retirement, updating the previous check before reading retirements, and dropping the hour. The whole suite passes.
+- **Review:** none. The tool only reads `shift_queue.py --as-of` dry runs and changes nothing that posts (ROUTINE: keep it lean). The test and its mutants are the check.
+- **Push:** sent about 12:14 UTC, with the owner's line in the same message ("Mobile push requested"; 19 since 6 Dec): "Atlas: token still missing. Save it by 19:00 UTC today and the Christmas Eve Reel still posts tonight; by 25 Dec 13:00 the other 4 do. Session env menu > Edit > Network secrets, graph.instagram.com" (197 characters). The form goes out after the commit, last and alone; the next run records it.
+- **How we'll know:** tomorrow's sweep, which starts after Eve's last check, prints Crumb's 25 Dec 13:00 as the earliest deadline still ahead, and the line and the push name it. Tomorrow's review quotes the form total (36 with today's).
+
 ## 2026-12-23 daily review (12:07 UTC): day thirty-six without the token; the owner scan would have hidden an owner message that shared a block with harness text
 
 - **Numbers:** about 862 h since Lull (17 Nov 14:11 UTC), the last post; 71 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). No owner message. 24 hourly triggers since the last review (22 Dec 13:07 to today's 12:07). Forms: 34 in all, the latest 22 Dec 12:25, none declined (`tools/token_asks.py`). Pushes: 17 (6-22 Dec), unanswered.

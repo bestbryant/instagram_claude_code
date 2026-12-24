@@ -676,14 +676,23 @@ print("dry run (add --apply to write). Would need re-renders: t")
     with tempfile.TemporaryDirectory() as tmp:
         shift = Path(tmp) / "shift.py"
         shift.write_text(fake)
-        rows, by_post_by, in_season = outage_sweep.sweep(datetime(2026, 12, 20, 12, 0, tzinfo=utc),
-                                                         datetime(2026, 12, 20, 22, 30, tzinfo=utc), shift)
+        rows, by_post_by, in_season, retires = outage_sweep.sweep(datetime(2026, 12, 20, 12, 0, tzinfo=utc),
+                                                                  datetime(2026, 12, 20, 22, 30, tzinfo=utc), shift)
+        # a sweep that starts after the all-Reel deadlines still names each Reel's own (24 Dec)
+        late_rows, late_post_by, late_season, late_retires = outage_sweep.sweep(
+            datetime(2026, 12, 20, 22, 0, tzinfo=utc), datetime(2026, 12, 20, 23, 30, tzinfo=utc), shift)
     spans = [(f"{a:%H:%M}", f"{b:%H:%M}", key) for a, b, key, _ in rows]
     assert spans == [("12:07", "15:07", ("s", ("t",), (), (), ())),       # t's slot (22:00) is over 6 h away
                      ("16:07", "19:07", ("s", ("t",), ("t",), (), ())),   # now under 6 h
                      ("20:07", "21:07", ("a", ("t",), ("t",), ("s",), ())),
                      ("22:07", "22:07", ("a", ("t",), ("t",), (), ("s",)))], spans
     assert (f"{by_post_by:%H:%M}", f"{in_season:%H:%M}") == ("19:07", "21:07")
+    assert {e: f"{t:%H:%M}" for e, t in retires.items()} == {"s": "21:07"}, retires   # last check before it retires
+    assert (late_post_by, late_season, late_retires) == (None, None, {"s": None}), (late_post_by, late_season,
+                                                                                    late_retires)
+    # the owner's deadline: the last check minus 6 h, on the hour (24 Dec 19:07 gave the owner's 13:00)
+    assert outage_sweep.owner_deadline(datetime(2026, 12, 24, 19, 7, tzinfo=utc)) == datetime(2026, 12, 24, 13, 0,
+                                                                                              tzinfo=utc)
     # the real tool's output still parses: whenever it shifts, the sweep finds the first slot's holder
     now = datetime.now(utc)
     out = subprocess.run([sys.executable, str(ROOT / "tools" / "shift_queue.py"), "--auto", "--as-of",

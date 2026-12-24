@@ -58,7 +58,12 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    20 Dec 19:00 UTC all five post by 23 Dec, by 24 Dec 13:00 UTC all five still post, the last on 30 Dec). The
    second is the sweep's 24 Dec 19:07 minus a 6 h margin: a secret that reaches the session late can take three
    hourly runs, and missing this cutoff retires Eve, while missing 20 Dec by hours only sends Noel and June late,
-   still in season (17 Dec). A Christmas Reel posted after
+   still in season (17 Dec). Once both days read "none" (from 24 Dec 20:07), the sweep lists each seasonal Reel's
+   own last check before it retires and the owner's deadline for it (6 h earlier, on the hour); the push and the
+   line name the earliest still ahead (24 Dec). If that one is under an hour away when the push goes out, they name
+   that Reel's last check, as the hour before it, "at the latest", and the next Reel's deadline with it: a push is
+   read hours later (7 Dec), and a deadline already past when it's read says "too late" while the Reel can still
+   be saved. A Christmas Reel posted after
    23 Dec reads against holiday traffic, so its 48 h read is flagged as confounded, not scored against the format.
    A Reel listed for re-render on every return day on which it still posts, for a reason the day can't change, is
    fixed and re-rendered then, not at the handover. Name the reason (a next stop that always lands before it or
