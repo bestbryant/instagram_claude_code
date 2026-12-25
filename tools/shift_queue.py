@@ -90,6 +90,7 @@ def main():
         ap.error("give --days N or --auto")
     delta = timedelta(days=a.days)
     new_slot = {}
+    shifted = []                       # the rows this shift moved (the open slot's window is measured from them)
     for row in schedule:
         if (row["entry"], row["kind"]) in done or row.get("fixed_date") or not row.get("not_before"):
             continue
@@ -104,6 +105,7 @@ def main():
         old = row["not_before"]
         row["not_before"] = _z(_iso(old) + delta)
         new_slot[row["entry"]] = _iso(row["not_before"])
+        shifted.append(row)
         print(f"{row['entry']:5} {old} -> {row['not_before']}")
 
 
@@ -177,13 +179,18 @@ def main():
         late += [(r, f"no ordinary slot left by post_by {post_by}") for r in by_post_by([r for r in group if r not in chosen])]
     # the handover day's open slot (25 Dec): the regular slot between the check and the shifted queue's first row,
     # which the whole-day shift leaves empty (Crumb, in season on Boxing Day, retired with 26 Dec 14:00 unused)
-    head = min(new_slot.values()) if new_slot else None
+    opened = set()                     # rows placed in an open slot: no longer the queue's first row
 
     def open_slot(last):
-        """The open regular slot in the day before the shifted queue's first row, still in a season ending on `last`
-        and at least the posting gap from every queued row; None if there is none."""
-        if head is None:
+        """The open regular slot in the day before the shifted queue's first Reel, still in a season ending on `last`
+        and at least the posting gap from every queued row; None if there is none. The first Reel is measured now,
+        not before the loop: a Reel that left it for an open slot frees its own slot for the next (review, 25 Dec),
+        and only Reels count, as for --auto (a process or carousel row may shift into the past)."""
+        heads = [_iso(r["not_before"]) for r in shifted
+                 if r["kind"] == "reel" and id(r) not in opened and not r.get("retired")]
+        if not heads:
             return None
+        head = min(heads)
         live = [_iso(r["not_before"]) for r in schedule if (r["entry"], r["kind"]) not in done and r.get("not_before")
                 and not r.get("retired") and not parked(r)]
         for d in (1, 0):
@@ -213,6 +220,7 @@ def main():
                   f"shifted queue, in season until {last})")
             row["not_before"] = _z(slot)
             new_slot[row["entry"]] = slot
+            opened.add(id(row))
             taken.add(row["not_before"][:10])
         elif _iso(row["not_before"]).date() > expiry(row):
             row["hold"] = row["retired"] = True                # it can't post in season, so it never posts

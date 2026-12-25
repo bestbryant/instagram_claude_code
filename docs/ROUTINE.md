@@ -265,8 +265,9 @@ within seconds, so no new session is needed: the session already running the rou
    and check each one (`tools/render_ids.py`, then `tools/qa_reel.py`) at least 6 h before its own slot
    (DIAGNOSIS 3 Dec, 9 Dec). One that holds the first slot after the shift is re-rendered first, straight after the
    push, ahead of everything else. On returns from 21 Dec on, the first slot is held by Eve until 24 Dec 19:07 (its end card
-   pre-rendered on 15 Dec), Lode until 26 Dec 19:07, Noel until 31 Dec 19:07, June until 6 Jan 19:07, then Thaw
-   (076); none of them needs a re-render (sweep of 21 Dec). The list is then only the re-dated teasers, 018 and 046,
+   pre-rendered on 15 Dec), Lode until 25 Dec 19:07, Crumb (102, in the open 26 Dec 14:00 slot, Lode at 20:00 after
+   it) from 25 Dec 20:07 to 26 Dec 13:07, Lode again until 26 Dec 19:07, Noel until 31 Dec 19:07, June until
+   6 Jan 19:07, then Thaw (076); none of them needs a re-render (sweeps of 21 and 25 Dec). The list is then only the re-dated teasers, 018 and 046,
    and not even those on 35-, 42- and 49-day shifts (returns from 22 Dec 20:07 to 23 Dec 19:07, 29 Dec 20:07 to
    30 Dec 19:07 and 5 Jan 20:07 to 6 Jan 19:07), where the weekdays already match (DIAGNOSIS 14, 15 and 21 Dec).
 3. Change the hourly task's stored prompt (update_trigger on trig_01EWxa1i8G49fZoBaeGVPSiz) to "Hourly run:

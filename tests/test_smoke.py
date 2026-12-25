@@ -485,6 +485,12 @@ def test_shift_fills_the_open_slot_before_the_queue():
     assert "the open 14:00 slot before the shifted queue" in log, log
     got, log = _open_slot_run(at("2026-12-26T13:07Z"))        # the last check before 14:00 still fills it
     assert {got[k]["not_before"] for k in ("lode", "crumb")} == christmas, log
+    got, log = _open_slot_run(at("2026-12-26T13:40Z"))        # 20 minutes is too close (--auto's 30): no 14:00
+    assert sorted(bool(got[k].get("retired")) for k in ("lode", "crumb")) == [False, True], log
+    assert all(r["not_before"] != "2026-12-26T14:00:00Z" or r.get("retired") for r in got.values()), log
+    old = {"entry": "p", "kind": "process", "not_before": "2026-12-24T17:00:00Z"}   # shifts into the past: not the head
+    got, log = _open_slot_run(at("2026-12-25T21:07Z"), [old])
+    assert {got[k]["not_before"] for k in ("lode", "crumb")} == christmas, log
     got, log = _open_slot_run(at("2026-12-26T14:07Z"))        # 14:00 has gone: one of the two retires
     assert sorted(bool(got[k].get("retired")) for k in ("lode", "crumb")) == [False, True], log
     assert all(r["not_before"] != "2026-12-26T14:00:00Z" or r.get("retired") for r in got.values()), log
@@ -492,6 +498,33 @@ def test_shift_fills_the_open_slot_before_the_queue():
     got, log = _open_slot_run(at("2026-12-25T21:07Z"), [fixed])   # a row 3 h from 14:00: under the posting gap
     assert sorted(bool(got[k].get("retired")) for k in ("lode", "crumb")) == [False, True], log
     assert "open" not in log, log
+    # the oldest row is seasonal and leaves for an open slot: its own slot is the next open one (review, 25 Dec)
+    import contextlib
+    import io
+    import tempfile
+    rows = [{"entry": "x", "kind": "reel", "not_before": "2026-12-20T14:00:00Z", "post_by": "2026-12-23",
+             "expires": "2026-12-26"},
+            {"entry": "p1", "kind": "reel", "not_before": "2026-12-20T20:00:00Z"},
+            {"entry": "p1b", "kind": "reel", "not_before": "2026-12-21T14:00:00Z", "after": ["p1", "reel"]},
+            {"entry": "o", "kind": "reel", "not_before": "2026-12-21T20:00:00Z"},
+            {"entry": "y", "kind": "reel", "not_before": "2026-12-22T14:00:00Z", "post_by": "2026-12-23",
+             "expires": "2026-12-27"}]
+    sq = _shift_queue(at("2026-12-26T14:07Z"))
+    with tempfile.TemporaryDirectory() as tmp:
+        sq.CONTENT = Path(tmp)
+        for name, obj in (("schedule.json", rows), ("published.json", []), ("comments.json", [])):
+            (sq.CONTENT / name).write_text(json.dumps(obj))
+        argv, sys.argv = sys.argv, ["shift_queue.py", "--auto", "--apply"]
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                sq.main()
+        finally:
+            sys.argv = argv
+        got = {r["entry"]: r for r in json.loads((sq.CONTENT / "schedule.json").read_text())}
+    when = {k: got[k]["not_before"] for k in ("x", "y", "p1")}
+    assert when == {"x": "2026-12-26T20:00:00Z", "y": "2026-12-27T14:00:00Z", "p1": "2026-12-27T20:00:00Z"}, out.getvalue()
+    assert not any(r.get("retired") for r in got.values()), out.getvalue()
 
 
 def test_shift_as_of_projects_without_writing():
@@ -762,12 +795,19 @@ print("  seasonal: s 2026-12-24T14:00:00Z -> 2026-12-20T14:00:00Z (the open 14:0
         shift.write_text(fake_open)
         p = outage_sweep.project(datetime(2026, 12, 20, 9, 7, tzinfo=utc), shift)
     assert (p["first"], p["holder"]) == (datetime(2026, 12, 20, 14, 0, tzinfo=utc), "s"), p
+    # nothing to shift (the queue is current, as after the handover): no holder, and no crash (review, 25 Dec)
+    with tempfile.TemporaryDirectory() as tmp:
+        shift = Path(tmp) / "shift.py"
+        shift.write_text('print("next unposted row: 2026-12-27T14:00:00Z; behind by 0 day(s); it moves to '
+                         '2026-12-27T14:00:00Z")\nprint("nothing to shift")\n')
+        p = outage_sweep.project(datetime(2026, 12, 27, 9, 7, tzinfo=utc), shift)
+    assert (p["days"], p["holder"], p["slots"]) == (0, None, {}), p
     # the real tool's output still parses: whenever it shifts, the sweep finds the first slot's holder
     now = datetime.now(utc)
     out = subprocess.run([sys.executable, str(ROOT / "tools" / "shift_queue.py"), "--auto", "--as-of",
                           f"{now:%Y-%m-%dT%H:%MZ}"], capture_output=True, text=True, check=True).stdout
     p = outage_sweep.project(now)
-    if "it moves to" in out:
+    if "it moves to" in out and "nothing to shift" not in out:
         assert p["days"] and p["first"] and p["holder"], out
     if "Would need re-renders:" in out:
         assert p["rerender"], out

@@ -72,7 +72,7 @@ def project(check, shift=SHIFT):
         elif m := RERENDER.search(line):
             p["rerender"] = m[1].split()
     if p["first"]:
-        p["first"] = min(p["first"], *p["slots"].values())   # an open slot before the shifted queue posts first
+        p["first"] = min([p["first"], *p["slots"].values()])   # an open slot before the shifted queue posts first
         p["holder"] = next((e for e, t in p["slots"].items() if t == p["first"]), None)
     p["tight"] = [e for e in p["rerender"] if e in p["slots"] and p["slots"][e] - check < TIGHT]
     return p
