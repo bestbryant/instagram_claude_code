@@ -16,12 +16,17 @@ teaser changed must be re-rendered and checked before it posts (check_item repor
 'Next stop' end cards (short.next, DIAGNOSIS 9 Dec): a seasonal swap prefers a partner no end card links to or
 from, so the journey stays intact. Any queued Reel whose next stop no longer posts after it within a day loses the
 next stop, and its own dedication (end_kicker) closes the card instead; it too is re-rendered before it posts.
+
+The handover day's open slot (DIAGNOSIS 25 Dec): whole days keep every row's hour, so the queue restarts at its oldest
+row's hour (20:00), and a handover between 19:30 and 13:30 leaves that day's 14:00 slot empty. A late seasonal Reel
+that would otherwise retire takes that slot if it is still in the Reel's season, at least the posting gap from every
+queued row. It is one of the two regular daily slots, not a catch-up.
 """
 import argparse
 import json
 import re
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +45,9 @@ def _z(d):
     return d.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+SLOTS = (14, 20)                    # the two daily posting hours, UTC (docs/BACKLOG.md "Posting rate"; tools/add_batch.py)
+GAP = timedelta(hours=5)            # the posting gap (the hourly command's --gap-hours 5)
+LEAD = timedelta(minutes=30)        # --auto puts the next row at least this far ahead
 NEXT_WITHIN = timedelta(hours=24)   # 'next' tolerates one Reel between (batch 8's placement, DIAGNOSIS 22 Nov)
 
 
@@ -71,7 +79,7 @@ def main():
                     and not out_of_season(r, now) and not r.get("retired")]   # a dead Christmas row must not set the shift (8 Dec)
         first = min(floating)
         days = 0
-        while first + timedelta(days=days) < now + timedelta(minutes=30):
+        while first + timedelta(days=days) < now + LEAD:
             days += 1
         print(f"next unposted row: {_z(first)}; behind by {days} day(s); it moves to {_z(first + timedelta(days=days))}")
         if days == 0:
@@ -167,9 +175,28 @@ def main():
         why = f"{len(group) - short} slot(s) by post_by {post_by} for {len(group)} seasonal Reels; the longer seasons go late"
         late += [(r, why) for r in chosen]
         late += [(r, f"no ordinary slot left by post_by {post_by}") for r in by_post_by([r for r in group if r not in chosen])]
+    # the handover day's open slot (25 Dec): the regular slot between the check and the shifted queue's first row,
+    # which the whole-day shift leaves empty (Crumb, in season on Boxing Day, retired with 26 Dec 14:00 unused)
+    head = min(new_slot.values()) if new_slot else None
+
+    def open_slot(last):
+        """The open regular slot in the day before the shifted queue's first row, still in a season ending on `last`
+        and at least the posting gap from every queued row; None if there is none."""
+        if head is None:
+            return None
+        live = [_iso(r["not_before"]) for r in schedule if (r["entry"], r["kind"]) not in done and r.get("not_before")
+                and not r.get("retired") and not parked(r)]
+        for d in (1, 0):
+            for h in SLOTS:
+                s = datetime.combine(head.date() - timedelta(days=d), time(h), timezone.utc)
+                if (max(now + LEAD, head - timedelta(days=1)) <= s < head and s.date() <= last
+                        and all(abs(s - t) >= GAP for t in live)):
+                    return s
+        return None
+
     # a late one takes the earliest ordinary slot still in its own season (atlas/season.py), most time-bound first,
     # preferring a Reel no swap has moved yet; failing that it posts late on its own slot if that is in season, else
-    # it retires
+    # it takes the handover day's open slot if that is in season, else it retires
     for row, why in sorted(late, key=lambda x: (expiry(x[0]), pos[id(x[0])])):
         last = expiry(row).isoformat()
         swaps = [r for r in moved if not r.get("post_by") and row["post_by"] < r["not_before"][:10] <= last
@@ -180,6 +207,13 @@ def main():
             other = min(loose(free_day) or free_day or loose(swaps) or swaps, key=lambda r: r["not_before"])
             print(f"  WARNING: {row['entry']} goes late ({why}); in season until {last}")
             swap(row, other, f"late, in season until {last}")
+        elif _iso(row["not_before"]).date() > expiry(row) and (slot := open_slot(expiry(row))):
+            print(f"  WARNING: {row['entry']} goes late ({why}); in season until {last}")
+            print(f"  seasonal: {row['entry']} {row['not_before']} -> {_z(slot)} (the open {slot:%H:%M} slot before the "
+                  f"shifted queue, in season until {last})")
+            row["not_before"] = _z(slot)
+            new_slot[row["entry"]] = slot
+            taken.add(row["not_before"][:10])
         elif _iso(row["not_before"]).date() > expiry(row):
             row["hold"] = row["retired"] = True                # it can't post in season, so it never posts
             row["note"] = f"out of season: no slot by {last} after the {a.days}-day shift; never posted"

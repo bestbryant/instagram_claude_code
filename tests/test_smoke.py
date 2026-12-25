@@ -374,13 +374,14 @@ def _shift_queue(pinned=None):
 def test_shift_ignores_and_retires_out_of_season_reels():
     """An out-of-season row neither sets the outage shift nor moves with it; a seasonal row the shift can't land in
     season is retired (held) at once (DIAGNOSIS 8 Dec: a dead Christmas row at the head of the queue made --auto shift
-    the whole queue by 9+ days at the next outage). Run at a pinned 12:07 and 00:07: at 00:07 'live' shifts onto 23:00
-    today, still inside 'late''s season, so 'late' takes that slot instead of retiring (DIAGNOSIS 14 and 15 Dec)."""
+    the whole queue by 9+ days at the next outage). Run at a pinned 00:07, 12:07 and 21:07: at 00:07 'live' shifts onto
+    23:00 today, still inside 'late''s season, so 'late' takes that slot instead of retiring (DIAGNOSIS 14 and 15 Dec);
+    at 12:07 today's 14:00 slot is open before the shifted queue, so 'late' takes it (25 Dec); at 21:07 it retires."""
     import contextlib
     import io
     import tempfile
     from datetime import datetime, timedelta, timezone
-    for hour in (0, 12):
+    for hour in (0, 12, 21):
         now = datetime.now(timezone.utc).replace(hour=hour, minute=0, second=0, microsecond=0)
         got = _shift_ignores_and_retires_at(now)
     with tempfile.TemporaryDirectory() as tmp:                             # a later shift leaves a retired row alone
@@ -431,10 +432,66 @@ def _shift_ignores_and_retires_at(now):
     if now.hour == 0:                       # live's new slot (23:00 today) is the last day of late's season: they swap
         assert got["late"]["not_before"] == live_slot and not got["late"].get("retired"), (got["late"], log)
         assert got["live"]["not_before"] == late_slot and "late, in season until" in log, (got["live"], log)
-    else:                                   # live's new slot is tomorrow, past late's season: late retires
+    elif now.hour == 12:                    # live's new slot is tomorrow, but today's 14:00 is open: late takes it
+        assert got["live"]["not_before"] == live_slot, (got["live"], log)
+        assert got["late"]["not_before"] == z(now.replace(hour=14)) and not got["late"].get("retired"), (got["late"], log)
+    else:                                   # live's new slot is tomorrow, past late's season, nothing open: late retires
         assert got["live"]["not_before"] == live_slot, (got["live"], log)
         assert got["late"].get("retired") is True and "out of season" in got["late"]["note"], got["late"]
     return got
+
+
+def _open_slot_run(now, extra=()):
+    """shift_queue --auto --apply at a pinned `now` on a Boxing Day queue: o1 missed 25 Dec 20:00, so the queue
+    restarts 26 Dec 20:00; three Christmas Reels missed post_by 23 Dec, in season until 25 Dec (eve) or 26 Dec."""
+    import contextlib
+    import io
+    import tempfile
+    sq = _shift_queue(now)
+    rows = [{"entry": "o1", "kind": "reel", "not_before": "2026-12-25T20:00:00Z"},
+            {"entry": "o2", "kind": "reel", "not_before": "2026-12-26T14:00:00Z"},
+            {"entry": "o3", "kind": "reel", "not_before": "2026-12-26T20:00:00Z"}]
+    rows += [{"entry": k, "kind": "reel", "not_before": nb, "post_by": "2026-12-23", "expires": x}
+             for k, nb, x in (("eve", "2026-12-29T14:00:00Z", "2026-12-25"), ("lode", "2026-12-30T20:00:00Z", "2026-12-26"),
+                              ("crumb", "2026-12-31T14:00:00Z", "2026-12-26"))]
+    rows += list(extra)
+    with tempfile.TemporaryDirectory() as tmp:
+        sq.CONTENT = Path(tmp)
+        for name, obj in (("schedule.json", rows), ("published.json", []), ("comments.json", [])):
+            (sq.CONTENT / name).write_text(json.dumps(obj))
+        argv, sys.argv = sys.argv, ["shift_queue.py", "--auto", "--apply"]
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                sq.main()
+        finally:
+            sys.argv = argv
+        return {r["entry"]: r for r in json.loads((sq.CONTENT / "schedule.json").read_text())}, out.getvalue()
+
+
+def test_shift_fills_the_open_slot_before_the_queue():
+    """The whole-day shift restarts the queue at its oldest row's hour (20:00), so a handover before 13:30 leaves that
+    day's 14:00 slot empty. A late seasonal Reel that would retire takes it if the slot is in its season and at least
+    the posting gap from every queued row (DIAGNOSIS 25 Dec: Crumb, in season on Boxing Day, retired with 26 Dec 14:00
+    unused). Never a slot in the past or under 30 minutes away, never one past the Reel's season."""
+    from datetime import datetime, timezone
+    at = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(timezone.utc)
+    got, log = _open_slot_run(at("2026-12-25T21:07Z"))        # tonight's check: o1's 20:00 has just gone
+    assert "behind by 1 day(s)" in log, log
+    assert got["eve"].get("retired") is True, (got["eve"], log)   # 26 Dec 14:00 is past her season (25 Dec)
+    christmas = {got[k]["not_before"] for k in ("lode", "crumb")}
+    assert christmas == {"2026-12-26T14:00:00Z", "2026-12-26T20:00:00Z"}, log   # both post on Boxing Day
+    assert not got["lode"].get("retired") and not got["crumb"].get("retired"), log
+    assert "the open 14:00 slot before the shifted queue" in log, log
+    got, log = _open_slot_run(at("2026-12-26T13:07Z"))        # the last check before 14:00 still fills it
+    assert {got[k]["not_before"] for k in ("lode", "crumb")} == christmas, log
+    got, log = _open_slot_run(at("2026-12-26T14:07Z"))        # 14:00 has gone: one of the two retires
+    assert sorted(bool(got[k].get("retired")) for k in ("lode", "crumb")) == [False, True], log
+    assert all(r["not_before"] != "2026-12-26T14:00:00Z" or r.get("retired") for r in got.values()), log
+    fixed = {"entry": "fx", "kind": "reel", "not_before": "2026-12-26T17:00:00Z", "fixed_date": True}
+    got, log = _open_slot_run(at("2026-12-25T21:07Z"), [fixed])   # a row 3 h from 14:00: under the posting gap
+    assert sorted(bool(got[k].get("retired")) for k in ("lode", "crumb")) == [False, True], log
+    assert "open" not in log, log
 
 
 def test_shift_as_of_projects_without_writing():
@@ -693,6 +750,18 @@ print("dry run (add --apply to write). Would need re-renders: t")
     # the owner's deadline: the last check minus 6 h, on the hour (24 Dec 19:07 gave the owner's 13:00)
     assert outage_sweep.owner_deadline(datetime(2026, 12, 24, 19, 7, tzinfo=utc)) == datetime(2026, 12, 24, 13, 0,
                                                                                               tzinfo=utc)
+    # a seasonal Reel in the handover day's open slot posts before the shifted queue: it is the first slot (25 Dec)
+    fake_open = '''print("next unposted row: 2026-11-18T20:00:00Z; behind by 2 day(s); it moves to 2026-12-20T20:00:00Z")
+print("a     2026-12-18T20:00:00Z -> 2026-12-20T20:00:00Z")
+print("s     2026-12-22T14:00:00Z -> 2026-12-24T14:00:00Z")
+print("  seasonal: s 2026-12-24T14:00:00Z -> 2026-12-20T14:00:00Z (the open 14:00 slot before the shifted queue, in "
+      "season until 2026-12-20)")
+'''
+    with tempfile.TemporaryDirectory() as tmp:
+        shift = Path(tmp) / "shift.py"
+        shift.write_text(fake_open)
+        p = outage_sweep.project(datetime(2026, 12, 20, 9, 7, tzinfo=utc), shift)
+    assert (p["first"], p["holder"]) == (datetime(2026, 12, 20, 14, 0, tzinfo=utc), "s"), p
     # the real tool's output still parses: whenever it shifts, the sweep finds the first slot's holder
     now = datetime.now(utc)
     out = subprocess.run([sys.executable, str(ROOT / "tools" / "shift_queue.py"), "--auto", "--as-of",

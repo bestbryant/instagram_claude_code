@@ -7,7 +7,8 @@
 The handover happens at the first hourly check (minute 7) after the token comes back, so each check is one
 possible return. For each, this runs `tools/shift_queue.py --auto --as-of <check>` (a dry run that never writes)
 and reads what it prints:
-  - the shift in days and the first slot after it, and which Reel holds that slot;
+  - the shift in days and the first slot after it, and which Reel holds that slot (a seasonal Reel in the handover
+    day's open slot, before the shifted queue, from 25 Dec);
   - the Reels to re-render, flagging any whose slot is less than 6 h after the check (ROUTINE handover step 2:
     re-render at least 6 h before its slot; the first slot's Reel is the costly case, DIAGNOSIS 14 and 15 Dec);
   - the seasonal Reels that go late (after their post_by) or retire (out of season, never posted).
@@ -33,6 +34,7 @@ MARGIN = timedelta(hours=6)     # the owner's deadline is the last check minus t
 
 ROW = re.compile(r"^(\S+)\s+(\S+Z) -> (\S+Z)$")
 SEASONAL = re.compile(r"^  seasonal: (\S+) (\S+Z) <-> (\S+) (\S+Z) \((.*)\)$")
+OPEN = re.compile(r"^  seasonal: (\S+) (\S+Z) -> (\S+Z) \(")   # the handover day's open slot (25 Dec)
 FIRST = re.compile(r"behind by (\d+) day\(s\); it moves to (\S+Z)")
 LATE = re.compile(r"^  WARNING: (\S+) goes late")
 RETIRED = re.compile(r"^  WARNING: (\S+) must post by .*(retired|its slot stays empty)")
@@ -61,6 +63,8 @@ def project(check, shift=SHIFT):
             p["slots"][m[1]] = _iso(m[3])
         elif m := SEASONAL.match(line):
             p["slots"][m[1]], p["slots"][m[3]] = _iso(m[4]), _iso(m[2])   # the two rows trade slots
+        elif m := OPEN.match(line):
+            p["slots"][m[1]] = _iso(m[3])
         elif m := LATE.match(line):
             p["late"].append(m[1])
         elif (m := RETIRED.match(line)) or (m := OUT.match(line)):
@@ -68,6 +72,7 @@ def project(check, shift=SHIFT):
         elif m := RERENDER.search(line):
             p["rerender"] = m[1].split()
     if p["first"]:
+        p["first"] = min(p["first"], *p["slots"].values())   # an open slot before the shifted queue posts first
         p["holder"] = next((e for e, t in p["slots"].items() if t == p["first"]), None)
     p["tight"] = [e for e in p["rerender"] if e in p["slots"] and p["slots"][e] - check < TIGHT]
     return p

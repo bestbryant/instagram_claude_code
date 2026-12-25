@@ -134,7 +134,9 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
      posts, late. Stale, held and out-of-season rows don't count, since they wouldn't post. First run
      `python3 tools/shift_queue.py --auto`; it moves every unposted row later by the fewest whole days. Read the
      dry run: it re-dates "Part two, <day>" teasers, moves their pointer comments' post times, and swaps a seasonal Reel back
-     before its `post_by` date, one seasonal Reel a day where the days allow. Then run it with `--apply`, and commit and push before posting. Re-render and check
+     before its `post_by` date, one seasonal Reel a day where the days allow. A late seasonal Reel that would
+     otherwise retire takes the handover day's open slot (the 14:00 before the shifted queue's first 20:00 row) if
+     that is still in its season (25 Dec): one of the two regular slots, not a catch-up. Then run it with `--apply`, and commit and push before posting. Re-render and check
      the teasers it lists ("Would need re-renders") at least 6 h before each one's own slot; until then `next`
      skips them as stale. A seasonal Reel may post until its row's `expires` date, or a day after its `post_by` when
      it has none (atlas/season.py); after that it never posts. When there are too few slots by `post_by`, the ones
@@ -254,7 +256,8 @@ within seconds, so no new session is needed: the session already running the rou
    hand it all to that Reel (DIAGNOSIS 21 Dec). Commit content/stats.json and content/stats_history.jsonl with the shift.
    Then run `python3 tools/shift_queue.py --auto`, read the dry run, then run it again with `--apply`. Commit and
    push before the next slot, or the shift has to move one more day. Apply with `--days N`, the N the dry run
-   printed; if the first slot minus 30 minutes passes before the apply, read a fresh dry run instead (`--auto`
+   printed; if the first slot (the open slot, when the dry run fills one: 25 Dec) minus 30 minutes passes before
+   the apply, read a fresh dry run instead (`--auto`
    then shifts one day more, with another re-render list). Until the shift is applied, `next` answers
    "CATCH-UP REFUSED": that is the cue to shift, not a fault to work around. The Reels it names ("Would need
    re-renders": re-dated teasers, and end cards that lost a broken next stop) don't hold up the first post:
