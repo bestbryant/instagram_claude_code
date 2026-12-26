@@ -771,7 +771,7 @@ print("dry run (add --apply to write). Would need re-renders: t")
         # a sweep that starts after the all-Reel deadlines still names each Reel's own (24 Dec)
         late_rows, late_post_by, late_season, late_retires = outage_sweep.sweep(
             datetime(2026, 12, 20, 22, 0, tzinfo=utc), datetime(2026, 12, 20, 23, 30, tzinfo=utc), shift)
-    spans = [(f"{a:%H:%M}", f"{b:%H:%M}", key) for a, b, key, _ in rows]
+    spans = [(f"{a:%H:%M}", f"{b:%H:%M}", key) for a, b, key, _, _ in rows]
     assert spans == [("12:07", "15:07", ("s", ("t",), (), (), ())),       # t's slot (22:00) is over 6 h away
                      ("16:07", "19:07", ("s", ("t",), ("t",), (), ())),   # now under 6 h
                      ("20:07", "21:07", ("a", ("t",), ("t",), ("s",), ())),
@@ -783,6 +783,27 @@ print("dry run (add --apply to write). Would need re-renders: t")
     # the owner's deadline: the last check minus 6 h, on the hour (24 Dec 19:07 gave the owner's 13:00)
     assert outage_sweep.owner_deadline(datetime(2026, 12, 24, 19, 7, tzinfo=utc)) == datetime(2026, 12, 24, 13, 0,
                                                                                               tzinfo=utc)
+    # a stretch keeps its first and last check's projections, and its line gives the days and first slot at both
+    # ends: they grow at the 20:07 check inside the stretch (26 Dec: the first check's alone misstated the rest)
+    fake_days = """import sys
+t = sys.argv[sys.argv.index("--as-of") + 1]
+d, slot = (2, "2026-12-20T20:00:00Z") if t < "2026-12-20T20:07Z" else (3, "2026-12-21T20:00:00Z")
+print(f"next unposted row: 2026-11-18T20:00:00Z; behind by {d} day(s); it moves to {slot}")
+print(f"a     2026-11-18T20:00:00Z -> {slot}")
+print("dry run (add --apply to write). Would need re-renders: t")
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        shift = Path(tmp) / "shift.py"
+        shift.write_text(fake_days)
+        grow, _, _, _ = outage_sweep.sweep(datetime(2026, 12, 20, 18, 0, tzinfo=utc),
+                                           datetime(2026, 12, 20, 21, 30, tzinfo=utc), shift)
+    assert len(grow) == 1 and [r["days"] for r in grow[0][3:]] == [2, 3], grow
+    assert outage_sweep.stretch_line(grow[0]) == ("2026-12-20T18:07Z .. 2026-12-20T21:07Z: 2-3 days, first slot "
+                                                  "2026-12-20T20:00Z .. 2026-12-21T20:00Z held by a; re-render t"), \
+        outage_sweep.stretch_line(grow[0])
+    one = [grow[0][0], grow[0][0], grow[0][2], grow[0][3], grow[0][3]]
+    assert outage_sweep.stretch_line(one) == ("2026-12-20T18:07Z: 2 days, first slot 2026-12-20T20:00Z held by a; "
+                                              "re-render t"), outage_sweep.stretch_line(one)
     # a seasonal Reel in the handover day's open slot posts before the shifted queue: it is the first slot (25 Dec)
     fake_open = '''print("next unposted row: 2026-11-18T20:00:00Z; behind by 2 day(s); it moves to 2026-12-20T20:00:00Z")
 print("a     2026-12-18T20:00:00Z -> 2026-12-20T20:00:00Z")

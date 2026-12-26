@@ -12,7 +12,10 @@ and reads what it prints:
   - the Reels to re-render, flagging any whose slot is less than 6 h after the check (ROUTINE handover step 2:
     re-render at least 6 h before its slot; the first slot's Reel is the costly case, DIAGNOSIS 14 and 15 Dec);
   - the seasonal Reels that go late (after their post_by) or retire (out of season, never posted).
-It prints one line per stretch of checks that give the same answer, then the two days the daily review names:
+It prints one line per stretch of checks that give the same answer (the same holder, re-renders, late and retired
+Reels), with the shift's days and first slot at both ends of the stretch: they grow by a day at every 20:07 check
+inside it, so the first check's alone misstated the rest (26 Dec: "39 days, first slot 27 Dec 20:00" for checks to
+29 Dec 19:07 that shift 40 or 41 days). Then come the two days the daily review names:
 the last check at which every seasonal Reel still posts by its post_by, and the last at which every one still
 posts in its season. Once those have passed (both read "none" from 24 Dec 20:07), it also prints each seasonal
 Reel's own last check before it retires, and the owner's deadline for it, 6 h earlier on the hour (ROUTINE: a
@@ -87,8 +90,9 @@ def checks(start, end):
 
 
 def sweep(start, end, shift=SHIFT):
-    """Returns the stretches, the two all-Reel deadlines, and per seasonal Reel the last check before the first
-    that retires it (None if even the first check retires it; Reels that never retire in the window are absent)."""
+    """Returns the stretches ([first check, last check, key, first check's projection, last check's]), the two
+    all-Reel deadlines, and per seasonal Reel the last check before the first that retires it (None if even the
+    first check retires it; Reels that never retire in the window are absent)."""
     rows, by_post_by, in_season = [], None, None
     ok_post_by = ok_season = True   # each deadline is the last check before the first one that misses it
     last_before_retired, prev = {}, None
@@ -102,14 +106,25 @@ def sweep(start, end, shift=SHIFT):
         key = (p["holder"], tuple(p["rerender"]), tuple(p["tight"]), tuple(sorted(p["late"])),
                tuple(sorted(p["retired"])))
         if rows and rows[-1][2] == key:
-            rows[-1][1] = t
+            rows[-1][1], rows[-1][4] = t, p
         else:
-            rows.append([t, t, key, p])
+            rows.append([t, t, key, p, p])
         ok_post_by = ok_post_by and not p["late"] and not p["retired"]
         ok_season = ok_season and not p["retired"]
         by_post_by = t if ok_post_by else by_post_by
         in_season = t if ok_season else in_season
     return rows, by_post_by, in_season, last_before_retired
+
+
+def stretch_line(row):
+    """One stretch as the sweep prints it. Days and first slot are given at both ends when they differ."""
+    first, last, (holder, rer, tight, late, retired), p, q = row
+    span = _z(first) if first == last else f"{_z(first)} .. {_z(last)}"
+    days = f"{p['days']}" if p["days"] == q["days"] else f"{p['days']}-{q['days']}"
+    slot = _z(p["first"]) if p["first"] == q["first"] else f"{_z(p['first'])} .. {_z(q['first'])}"
+    return (f"{span}: {days} days, first slot {slot} held by {holder}; re-render {' '.join(rer) or 'none'}"
+            + (f" (under 6 h: {' '.join(tight)})" if tight else "")
+            + (f"; late {' '.join(late)}" if late else "") + (f"; retired {' '.join(retired)}" if retired else ""))
 
 
 def owner_deadline(last_check):
@@ -135,11 +150,8 @@ def main():
     a = ap.parse_args()
     start = _iso(a.start) if a.start else datetime.now(timezone.utc)
     rows, by_post_by, in_season, last_before_retired = sweep(start, _iso(a.end))
-    for first, last, (holder, rer, tight, late, retired), p in rows:
-        span = _z(first) if first == last else f"{_z(first)} .. {_z(last)}"
-        print(f"{span}: {p['days']} days, first slot {_z(p['first'])} held by {holder}; re-render "
-              f"{' '.join(rer) or 'none'}" + (f" (under 6 h: {' '.join(tight)})" if tight else "")
-              + (f"; late {' '.join(late)}" if late else "") + (f"; retired {' '.join(retired)}" if retired else ""))
+    for row in rows:
+        print(stretch_line(row))
     print(f"last check with every seasonal Reel by its post_by: {_z(by_post_by) if by_post_by else 'none'}")
     print(f"last check with every seasonal Reel still in season: {_z(in_season) if in_season else 'none'}")
     if last_before_retired:
