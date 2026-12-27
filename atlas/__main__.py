@@ -934,6 +934,11 @@ def cmd_score(a):
         near6 = [h for h in snaps if h["age_h"] <= 6.5]          # how fast the first showings came (the slot test)
         reach6 = (g(max(near6, key=lambda h: h["age_h"]), "reach") - g(base, "reach")) if near6 and max(h["age_h"] for h in near6) >= 5 else None
         fmt = x.get("format") or {"001": "postcard", "008": "postcard"}.get(x["entry"]) or reel_format(entries.get(x["entry"], {}))
+        # a seasonal Reel posted after its post_by date (the outage sent Noel and June late) meets holiday traffic with
+        # its joke past its moment, so its read is confounded: like the requests it is its own group, kept out of the
+        # format medians and the slot and shape tables (ROUTINE step 1; DIAGNOSIS 27 Dec). The posted row keeps post_by.
+        if x.get("post_by") and x["at"][:10] > x["post_by"]:
+            fmt = "late-seas"
         row = dict(entry=x["entry"], name=entries.get(x["entry"], {}).get("name", "?"), format=fmt, age=at48["age_h"],
                    hour=int(x["at"][11:13]), kind="name" if x["entry"] in names else "place", reach=reach, reach6=(max(reach6, 0) if reach6 is not None else None), views=views, skip=skip, watch=watch, length=length,
                    likes100=(100 * likes / reach if reach > 0 else None),
@@ -956,6 +961,9 @@ def cmd_score(a):
               f"{'yes' if r['pass'] else ('too early' if r['age'] < a.hours - 6 else 'no')}")
     if any(r["looper"] for r in rows):
         print("  * average watch longer than the Reel: someone left it looping; capped at 100%")
+    if any(r["format"] == "late-seas" for r in rows):
+        print("  late-seas: a seasonal Reel posted after its post_by date, read against holiday traffic (confounded);"
+              " kept out of the format medians and the slot and shape tables")
     print("\nby format (Reels at least 40 h old with reach 20+; medians):")
     for fmt in sorted({r["format"] for r in rows}):
         rs = [r for r in rows if r["format"] == fmt and r["age"] >= 40 and r["reach"] >= 20]

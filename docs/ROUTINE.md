@@ -64,7 +64,9 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    that Reel's last check, as the hour before it, "at the latest", and the next Reel's deadline with it: a push is
    read hours later (7 Dec), and a deadline already past when it's read says "too late" while the Reel can still
    be saved. A Christmas Reel posted after
-   23 Dec reads against holiday traffic, so its 48 h read is flagged as confounded, not scored against the format.
+   23 Dec reads against holiday traffic, so its 48 h read is flagged as confounded, not scored against the format
+   (`python -m atlas score` lists any seasonal Reel posted after its `post_by` as format `late-seas`, outside the
+   format medians and the slot and shape tables; 27 Dec).
    A Reel listed for re-render on every return day on which it still posts, for a reason the day can't change, is
    fixed and re-rendered then, not at the handover. Name the reason (a next stop that always lands before it or
    retires: swaps and requests only move ordinary rows later, and a seasonal row lands by its `expires`), drop the

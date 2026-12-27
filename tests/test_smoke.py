@@ -1043,7 +1043,52 @@ def test_owner_scan_never_hides_an_owner_message():
     assert "'github notice': 1" in out and "'worker restart': 1" in out and "'compaction summary': 1" in out, out
 
 
+def test_score_keeps_late_seasonal_reels_apart():
+    """A seasonal Reel posted after its post_by date reads against holiday traffic, so `score` gives it its own group,
+    "late-seas", out of the format medians and the slot and shape tables (ROUTINE step 1; DIAGNOSIS 27 Dec). One posted
+    on its post_by date is on time and scores with its format."""
+    import contextlib
+    import io
+    import tempfile
+    import types
+    import atlas.__main__ as m
+    saved = {n: getattr(m, n) for n in ("ROOT", "LOG", "_find", "content_entries")}
+    short = {"version": "E", "beats": ["one", "two"]}
+    posts = [dict(entry="n", kind="reel", at="2026-12-20T20:00:00+00:00", format="short-E"),
+             dict(entry="s", kind="reel", at="2026-12-23T20:00:00+00:00", format="short-E", post_by="2026-12-23"),
+             dict(entry="l", kind="reel", at="2026-12-27T20:00:00+00:00", format="short-E", post_by="2026-12-23",
+                  expires="2026-12-31")]
+    reach48 = {"n": 100, "s": 50, "l": 400}
+    hist = [dict(entry=e, kind="reel", age_h=age, reach=r, views=r, ig_reels_avg_watch_time=4000, reels_skip_rate=40)
+            for e, top in reach48.items() for age, r in ((1, 2), (48, top))]
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "content").mkdir()
+            (Path(tmp) / "content" / "stats_history.jsonl").write_text("\n".join(json.dumps(h) for h in hist) + "\n")
+            (Path(tmp) / "content" / "names.json").write_text("[]")
+            m.ROOT, m.LOG = Path(tmp), Path(tmp) / "content" / "published.json"
+            m.LOG.write_text(json.dumps(posts))
+            m._find = lambda item: None
+            m.content_entries = lambda: {e: {"name": e.upper(), "short": short} for e in reach48}
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                m.cmd_score(types.SimpleNamespace(hours=48))
+            out = out.getvalue()
+    finally:
+        for n, v in saved.items():
+            setattr(m, n, v)
+    fmt = {line.split()[0]: line.split()[2] for line in out.splitlines() if line.split()[:1] in (["n"], ["s"], ["l"])}
+    assert fmt == {"n": "short-E", "s": "short-E", "l": "late-seas"}, (fmt, out)
+    assert "short-E   n=2  reach 73" in out and "late-seas n=1  reach 398" in out, out   # our 2 early plays come off
+    assert "late-seas: a seasonal Reel posted after its post_by date" in out, out
+    two = next(line for line in out.splitlines() if line.strip().startswith("two beats"))
+    assert "20:00 n=2 reach 73 breakouts 0 (N, S)" in two, two      # the late one's 398 stays out of the shape table
+    night = next(line for line in out.splitlines() if line.strip().startswith("night"))
+    assert "n=2" in night and night.endswith("(N, S)"), night               # and out of the slot table
+
+
 if __name__ == "__main__":
+    test_score_keeps_late_seasonal_reels_apart()
     test_owner_scan_never_hides_an_owner_message()
     test_token_refresh_waits_a_day_and_never_hides_a_working_token()
     test_follows_across_a_gap_need_a_full_pull()
