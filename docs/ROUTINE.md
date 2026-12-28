@@ -47,7 +47,9 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    line under 200 characters, saying what's blocked and naming the route that works at any hour: the environment
    menu in the session title bar, Edit, Network secrets, host graph.instagram.com (6 Dec: the owner hadn't opened
    the session in three weeks, so a form alone never reached them; 7 Dec: the form closes within the hour, and a
-   phone push can be read hours later, so the push never points at the form alone). Once a day only, never hourly.
+   phone push can be read hours later, so the push never points at the form alone). It also says where to make
+   the token: developers.facebook.com/apps > Atlas > Instagram API setup > Generate token (28 Dec: the one owner
+   reply in 41 asks was "how do i get the token"). Once a day only, never hourly.
    Log its result in the review's DIAGNOSIS entry. While a seasonal Reel is queued, the review also projects the
    outage forward with `python3 tools/outage_sweep.py` (17 Dec). It runs the `shift_queue.py --auto --as-of` dry
    run at every hourly check until the last season ends, takes about 30 s and never writes. It prints who holds the

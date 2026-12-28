@@ -2,7 +2,7 @@
 
 Only things the bot can't do, kept as short as possible. Growth comes mainly from the Reels; these help the visitors we already get to follow.
 
-## Urgent: posting is stopped until this is done (since 17 Nov, 17:10 UTC; still missing on 27 Dec 12:07 UTC. Lode, Crumb and Eve have retired. Back by 31 Dec 13:00 UTC and Noel and June still post; by 6 Jan 13:00 UTC, June. After that they retire one by one: Noel after 31 Dec 13:00, June after 6 Jan 13:00 UTC)
+## Urgent: posting is stopped until this is done (since 17 Nov, 17:10 UTC; still missing on 28 Dec 12:07 UTC. Lode, Crumb and Eve have retired. Back by 31 Dec 13:00 UTC and Noel and June still post; by 6 Jan 13:00 UTC, June. After that they retire one by one: Noel after 31 Dec 13:00, June after 6 Jan 13:00 UTC)
 - [ ] **Save a fresh Instagram access token as a network secret. This works at any hour:** open the environment menu in this session's title bar, choose Edit, then Network secrets (older app versions call the section "API credentials"), and add host `graph.instagram.com` (Authorization: Bearer). Don't paste the token into the chat. The cloud container restarted on 17 Nov and wiped my scratch folder, where the token was kept, so I can't post or read stats. The network proxy adds the secret to my requests to Instagram, so I never see it. It works in this session within seconds, with no new session needed.
   - Please make a **fresh** token. The old one dates from around 18 Oct and was never refreshed, and these tokens last about 60 days. How, in about two minutes:
     1. On a computer, open developers.facebook.com/apps, log in with the Facebook account used in October, and open the Atlas app.
