@@ -28,8 +28,8 @@ To get the files onto your phone: open this repo on GitHub in your phone's brows
 In the app: Settings → *Account type and tools* → *Switch to professional account* → **Creator**.
 
 ### 2. Create a Meta app and get a token
-1. Go to <https://developers.facebook.com/apps> → **Create app** → use case **"Manage messaging & content on Instagram"**.
-2. In the app, open **Instagram → API setup with Instagram login**.
+1. Go to <https://developers.facebook.com/apps> → **Create app** → use case **"Manage messaging & content on Instagram"**. (The Atlas app already exists: open it instead. Meta's migration guide says "Newly created apps can't set up the Instagram API with Instagram Login", while existing integrations "will continue to work" with "no end date yet".)
+2. In the app, open **Instagram → API setup with Instagram business login** (newer dashboards: **Use cases → Manage messaging & content on Instagram → Customize**). Not **API setup with Unified login**: that tab issues a Business Integration System User token for graph.facebook.com and needs a business portfolio, so it can't call graph.instagram.com, which this code uses.
 3. Under *Generate access tokens*, **add your Instagram account**, then log in and approve it in the Instagram popup. That is Meta's official login page, not this code.
 4. Grant `instagram_business_basic`, `instagram_business_content_publish` and `instagram_business_manage_comments`.
 5. Copy the **access token** and the **Instagram user ID** shown there. Tokens generated here are long-lived (about 60 days). Refresh one before it expires with:

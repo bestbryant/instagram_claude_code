@@ -48,8 +48,10 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    menu in the session title bar, Edit, Network secrets, host graph.instagram.com (6 Dec: the owner hadn't opened
    the session in three weeks, so a form alone never reached them; 7 Dec: the form closes within the hour, and a
    phone push can be read hours later, so the push never points at the form alone). It also says where to make
-   the token: developers.facebook.com/apps > Atlas > Instagram API setup > Generate token (28 Dec: the one owner
-   reply in 41 asks was "how do i get the token"). Once a day only, never hourly.
+   the token: developers.facebook.com/apps > Atlas > API setup with Instagram business login (not Unified) >
+   Generate token (28 Dec: the one owner reply in 41 asks was "how do i get the token"; 29 Dec: Meta's exact tab
+   name, and the Unified login tab beside it makes a graph.facebook.com token that can't work here). Once a day
+   only, never hourly.
    Log its result in the review's DIAGNOSIS entry. While a seasonal Reel is queued, the review also projects the
    outage forward with `python3 tools/outage_sweep.py` (17 Dec). It runs the `shift_queue.py --auto --as-of` dry
    run at every hourly check until the last season ends, takes about 30 s and never writes. It prints who holds the
@@ -252,7 +254,8 @@ within seconds, so no new session is needed: the session already running the rou
    - Any other 190 from the check itself (no "token OK": expired, invalidated, wrong app) means the secret
      arrived but the token is bad: delete auth_mode.json and ask the owner for a fresh token at once with
      request_credential. Never quote the token. A "refresh FAILED" line printed under "token OK" is not this
-     case: the token works (DIAGNOSIS 22 Dec).
+     case: the token works (DIAGNOSIS 22 Dec). The ask names the tab: API setup with Instagram business login,
+     not API setup with Unified login, whose token is for graph.facebook.com (DIAGNOSIS 29 Dec).
 2. Run the full `python -m atlas stats` once (not `--recent 50`) before anything posts. It re-measures every Reel,
    so the follower change since 17 Nov is shared by each Reel's reach gain across the outage, as on 4 Nov, and the
    first Reel back starts with a clean follow credit. If the first pull after the gap is an hourly `--recent 50`
