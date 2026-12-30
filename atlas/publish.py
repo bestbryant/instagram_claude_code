@@ -78,6 +78,7 @@ class Publisher:
         if dry_run and not self.user_id:
             self.user_id = "<IG_USER_ID>"
         self._fake = 0
+        self.publish_issue = ""   # what the last media_publish dropped, if anything (see _publish)
 
     def _call(self, method, path, **params):
         url = f"https://{self.host}/{self.version}/{path}"
@@ -175,7 +176,13 @@ class Publisher:
 
     def _publish(self, container):
         self._wait(container)
-        return self._call("POST", f"{self.user_id}/media_publish", creation_id=container)["id"]
+        r = self._call("POST", f"{self.user_id}/media_publish", creation_id=container)
+        # a partial success: the media is up but part of the request was dropped (config_issue CAPTION_NOT_ATTACHED or
+        # USER_TAGGING_FAILURE; caption_add_on_attachment_status for a failed poll or prompt). Both are omitted when
+        # there is nothing to report (Meta's media_publish reference, read 30 Dec 2026)
+        self.publish_issue = ", ".join(f"{k} {r[k]}" for k in ("config_issue", "caption_add_on_attachment_status")
+                                       if r.get(k))
+        return r["id"]
 
     def carousel(self, image_urls, caption):
         children = [self._call("POST", f"{self.user_id}/media", image_url=u, is_carousel_item="true")["id"]

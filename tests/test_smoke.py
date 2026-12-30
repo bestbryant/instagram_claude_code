@@ -259,7 +259,7 @@ def test_out_of_season_reels_never_post():
 
     def run(tmp, dry_run):
         posted, out = [], io.StringIO()
-        m._publish = lambda folder, kind, base_url, dry_run: posted.append(folder.name) or "media"
+        m._publish = lambda folder, kind, base_url, dry_run: posted.append(folder.name) or ("media", "")
         with contextlib.redirect_stdout(out):
             m.cmd_next(types.SimpleNamespace(asap=True, gap_hours=5, max=1, dry_run=dry_run, base_url="x"))
         return posted, out.getvalue()
@@ -312,7 +312,7 @@ def test_next_refuses_a_catch_up():
         m.LOG.write_text(log)
         check.stale = stale
         posted, out = [], io.StringIO()
-        m._publish = lambda folder, kind, base_url, dry_run: posted.append(folder.name) or "media"
+        m._publish = lambda folder, kind, base_url, dry_run: posted.append(folder.name) or ("media", "")
         with contextlib.redirect_stdout(out):
             m.cmd_next(types.SimpleNamespace(asap=asap, gap_hours=5, max=1, dry_run=dry_run, base_url="x"))
         return posted, out.getvalue()
@@ -1087,7 +1087,54 @@ def test_score_keeps_late_seasonal_reels_apart():
     assert "n=2" in night and night.endswith("(N, S)"), night               # and out of the slot table
 
 
+def test_dropped_caption_goes_up_as_a_comment():
+    """media_publish can succeed and drop the caption (config_issue CAPTION_NOT_ATTACHED, DIAGNOSIS 30 Dec): the
+    caption then goes up as a comment on our own post and the issue is returned for the post log. A normal publish
+    (no config_issue) reports nothing and comments nothing."""
+    import io
+    import tempfile
+    import urllib.parse
+    import urllib.request
+    from atlas import publish
+    from atlas import __main__ as cli
+    seen, reply = [], {}
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=None):
+        seen.append(req)
+        if req.full_url.endswith("/media_publish"):
+            return Resp(json.dumps({"id": "9", **reply}).encode())
+        if "fields=status_code" in req.full_url:
+            return Resp(b'{"status_code": "FINISHED"}')
+        return Resp(b'{"id": "c1"}')
+
+    saved = (publish.HOLD, urllib.request.urlopen)
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            publish.HOLD, urllib.request.urlopen = Path(d) / "API_HOLD", fake_urlopen
+            p = publish.Publisher(user_id="1", host="graph.instagram.com", token="tok")
+            assert p.reel("https://x/reel.mp4", "Name a planet.") == "9" and p.publish_issue == ""
+            assert cli._caption_check(p, "9", "Name a planet.", False) == "" and len(seen) == 3
+            reply["config_issue"] = "CAPTION_NOT_ATTACHED"
+            seen.clear()
+            assert p.reel("https://x/reel.mp4", "Name a planet.") == "9"
+            issue = cli._caption_check(p, "9", "Name a planet.", False)
+            assert "CAPTION_NOT_ATTACHED" in issue, issue
+            last = seen[-1]
+            assert last.full_url.endswith("/9/comments"), last.full_url
+            assert urllib.parse.parse_qs(last.data.decode())["message"] == ["Name a planet."]
+        finally:
+            publish.HOLD, urllib.request.urlopen = saved
+
+
 if __name__ == "__main__":
+    test_dropped_caption_goes_up_as_a_comment()
     test_score_keeps_late_seasonal_reels_apart()
     test_owner_scan_never_hides_an_owner_message()
     test_token_refresh_waits_a_day_and_never_hides_a_working_token()

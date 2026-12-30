@@ -154,6 +154,10 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
      (its dedication closes the card) and is listed for re-render the same way (9 Dec).
    - On any block error (code 368, or 200 with subcode 2207051), stop posting, go back to one a day and log it in
      DIAGNOSIS. A one-off container ERROR, while the file is serving correctly, may be retried once.
+   - A "PUBLISH WARNING" means Meta published the post but dropped part of it (media_publish's `config_issue`; it
+     lands in published.json as `publish_issue`). On "CAPTION NOT ATTACHED" the caption is already a comment on the
+     post: tell the owner to paste it into the post's caption from the app, and read that Reel's requests with it in
+     mind, since its name offer wasn't in the caption (DIAGNOSIS 30 Dec).
    - A dated promise ("Part two, <day>") must be kept. If part two isn't rendered and checked 6 h before its
      slot, post a dated correction comment on part one.
    - Scheduled comments in content/comments.json post when due. When the output says "PIN THIS", tell the

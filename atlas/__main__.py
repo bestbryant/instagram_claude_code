@@ -239,17 +239,21 @@ def _publish(folder: Path, kind: str, base_url: str, dry_run: bool):
     p = Publisher(dry_run=dry_run)
     if kind in ("process", "special"):
         video = folder
-        return p.reel(_video_url(video, dry_run), video.with_suffix(".txt").read_text().strip(),
-                      audio_name=f"Atlas of Elsewhere · {video.stem.split('-', 1)[-1].replace('-', ' ').title()} (process)")
+        cap = video.with_suffix(".txt").read_text().strip()
+        media = p.reel(_video_url(video, dry_run), cap,
+                       audio_name=f"Atlas of Elsewhere · {video.stem.split('-', 1)[-1].replace('-', ' ').title()} (process)")
+        return media, _caption_check(p, media, cap, dry_run)
     if kind == "carousel":
         cap = (folder / "caption-carousel.txt").read_text().strip()
         slides = sorted((f.name for f in folder.glob("[0-9]*-*.jpg")), key=lambda n: int(n.split("-")[0]))
-        return p.carousel([url(f) for f in slides], cap)
+        media = p.carousel([url(f) for f in slides], cap)
+        return media, _caption_check(p, media, cap, dry_run)
     cap = (folder / "caption-reel.txt").read_text().strip()
     entry = json.loads((folder / "reel-entry.json").read_text()) if (folder / "reel-entry.json").exists() else {}
     name = entry.get("name", "")
     media = p.reel(_video_url(folder / "reel.mp4", dry_run), cap, cover_url=url("reel-cover.jpg"),
                    audio_name=f"Atlas of Elsewhere · {name}" if name else None)
+    issue = _caption_check(p, media, cap, dry_run)
     epilogue = content_entries().get(entry.get("id"), {}).get("first_comment")
     if epilogue and not dry_run:
         # the planet's one-line epilogue, as the first comment (the owner can pin it from the app)
@@ -257,7 +261,24 @@ def _publish(folder: Path, kind: str, base_url: str, dry_run: bool):
             p.comment(media, epilogue)
         except Exception as err:   # the Reel is up either way
             print("epilogue comment failed:", err)
-    return media
+    return media, issue
+
+
+def _caption_check(p, media, caption, dry_run):
+    """Meta can publish a post and drop its caption (media_publish answers config_issue CAPTION_NOT_ATTACHED;
+    DIAGNOSIS 30 Dec). The caption carries the name offer, so a dropped one goes up as a comment on our own post,
+    and the owner is told. Returns what was dropped, for the post log ("" when nothing was)."""
+    if not p.publish_issue:
+        return ""
+    print(f"PUBLISH WARNING: {media} went up with {p.publish_issue}")
+    if "CAPTION_NOT_ATTACHED" in p.publish_issue and not dry_run:
+        try:
+            p.comment(media, caption)
+            print("CAPTION NOT ATTACHED: the caption is now a comment on the post; tell the owner to paste it into "
+                  "the post's caption from the app")
+        except Exception as err:   # the post is up either way
+            print("caption comment failed:", err)
+    return p.publish_issue
 
 
 def _video_url(path: Path, dry_run: bool = False) -> str:
@@ -291,7 +312,8 @@ def _video_url(path: Path, dry_run: bool = False) -> str:
 
 
 def cmd_publish(a):
-    print("published media id:", _publish(Path(a.folder), a.kind, a.base_url, a.dry_run))
+    media, issue = _publish(Path(a.folder), a.kind, a.base_url, a.dry_run)
+    print("published media id:", media, f"(dropped: {issue})" if issue else "")
 
 
 SLOT_HOUR = 22   # the daily post, UTC (6 pm New York): first showings arrive in the US evening (docs/DIAGNOSIS.md, 21 Oct)
@@ -710,14 +732,16 @@ def cmd_next(a):
     for item, folder in ready:
         if posted >= a.max:
             break
-        media = _publish(folder, item["kind"], a.base_url, a.dry_run)
+        media, issue = _publish(folder, item["kind"], a.base_url, a.dry_run)
         posted += 1
         print(f"posted {item['entry']} as {item['kind']}: {media}")
         if not a.dry_run:
             video = folder if item["kind"] in ("process", "special") else folder / "reel.mp4"
             sha = {"sha1": file_hash(video)} if item["kind"] != "carousel" else {}
             fmt = {"format": reel_format(entries.get(item["entry"], {}))} if item["kind"] == "reel" else {}
-            log.append({**item, "media_id": media, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), **sha, **fmt})
+            dropped = {"publish_issue": issue} if issue else {}
+            log.append({**item, "media_id": media, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                        **sha, **fmt, **dropped})
             LOG.write_text(json.dumps(log, indent=2) + "\n")
             done.add((item["entry"], item["kind"]))
     if posted:
