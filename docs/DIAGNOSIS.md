@@ -25,7 +25,8 @@ Newest first. Each entry gives the symptom (numbers), the hypotheses, the eviden
 - **Left as is:**
   - The skeptic's one refutation: the IG Media reference marks `caption` "Available for Instagram API with Facebook Login only", while the 30 Jul 2026 changelog says `caption` is "returned as normal" on graph.instagram.com. `atlas inbox` reads it, and did so every run up to 17 Nov, after that changelog, so it stays. If the first inbox after the handover fails on it, drop the field there.
   - Meta's pages disagree on the publishing limit (100 or 50 posts per 24 h). We post 2.
-- **How we'll know:** at the handover, `atlas token` and the first `atlas stats` pass with no 100 errors, and the first post's row in published.json has no `publish_issue`. If one ever appears, its Reel is read with that in mind.
+- **How we'll know:** at the handover, `atlas token` and the first `atlas stats` pass with no 100 errors, and the first post's row in published.json has no `publish_issue`. If one ever appears, its Reel is read with that in mind. Tomorrow's push names Noel's 31 Dec 13:00, then less than a day away but still more than an hour.
+- **Push:** sent about 12:27 UTC, with the owner's line in the same message ("Mobile push requested"; 25 since 6 Dec): "Atlas: developers.facebook.com/apps > Atlas > API setup with Instagram business login (not Unified) > Generate token. Save by 31 Dec 13:00 UTC: env menu > Edit > Network secrets, graph.instagram.com" (198 characters, the same as yesterday's: it already carries the exact tab, the deadline and the save route). The owner's line adds June's 6 Jan 13:00 and the caption fix. The form goes out after this commit, last and alone.
 
 ## 2026-12-29 daily review (12:07 UTC): day forty-two without the token; the token steps didn't use Meta's exact tab name, and a second tab beside it makes a token that can't work here
 
