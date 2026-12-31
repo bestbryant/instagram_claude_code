@@ -67,7 +67,8 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    line name the earliest still ahead (24 Dec). If that one is under an hour away when the push goes out, they name
    that Reel's last check, as the hour before it, "at the latest", and the next Reel's deadline with it: a push is
    read hours later (7 Dec), and a deadline already past when it's read says "too late" while the Reel can still
-   be saved. A Christmas Reel posted after
+   be saved. That happens on every seasonal Reel's last day (its deadline is 13:00 and the review's push goes out
+   after 12:07), so the day before, expect "19:00 at the latest", not the 13:00 deadline (31 Dec). A Christmas Reel posted after
    23 Dec reads against holiday traffic, so its 48 h read is flagged as confounded, not scored against the format
    (`python -m atlas score` lists any seasonal Reel posted after its `post_by` as format `late-seas`, outside the
    format medians and the slot and shape tables; 27 Dec).

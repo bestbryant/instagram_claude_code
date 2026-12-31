@@ -2,6 +2,23 @@
 
 Newest first. Each entry gives the symptom (numbers), the hypotheses, the evidence for and against, what was changed, and how we'll know it worked.
 
+## 2026-12-31 daily review (12:07 UTC): day forty-four without the token; Noel's last day, and yesterday's entry got today's push deadline wrong
+
+- **Numbers:** about 1054 h since Lull (17 Nov 14:11 UTC), the last post; 87 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). 24 hourly triggers since the last review (30 Dec 13:07 to today's 12:07). Forms: 44 in all, the latest 30 Dec 12:27, none declined (`tools/token_asks.py`). Pushes: 25 (6-30 Dec). No owner message since 27 Dec 17:24.
+- **Owner scan** (`python3 tools/owner_scan.py 2026-12-30T12:27`): 25 GitHub notices, 24 task notifications, 2 worker-restart notices and 1 interrupt marker (30 Dec 13:07:35.304, 8 ms before that hour's task notification: the trigger closed the form). 24 trigger bodies read. No owner candidates.
+- **Restarts:** every run started on a fresh worker on the same disk (uptime under a minute). Each time `git pull` worked, the voice packages imported, the smoke tests passed, 0 Reels needed rendering and the repo stayed clean at 81629c9.
+- **Guard:** unchanged: "SKIP 034 reel: out of season (post by 2026-12-23); retired, never posted", then "CATCH-UP REFUSED" naming 010 and 038, with the oldest unposted slot 18 Nov 20:00.
+- **Shift (dry run):** 43 days. Lode (034), Eve (045) and Crumb (102) retired. Noel (096) at 31 Dec 20:00 (swap with Thaw, 076), its last day in season; June (098) at 1 Jan 14:00 (swap with 083). Re-render 018 and 046 (teasers re-dated to Saturday and Thursday; 018 posts 1 Jan 20:00, so its re-render is due by 1 Jan 14:00).
+- **Sweep:** Noel holds the first slot until 19:07 today (43 days), June from 20:07 today to 6 Jan 19:07 (44-49 days), then Thaw. 018 and 046 need a re-render on every return before 5 Jan 20:07. Noel's last check is 19:07 today; June's is 6 Jan 19:07 (deadline 13:00). No re-render under 6 h.
+- **Finding:** yesterday's entry said today's push would name "Noel's 31 Dec 13:00, then less than a day away but still more than an hour". It isn't: the review ran at 12:07, so 13:00 was 53 minutes off when the push went out. ROUTINE already covers this case: under an hour away, the push names the Reel's last check, as the hour before it, "at the latest", with the next Reel's deadline (the 26 Dec push did the same for Lode). The rule was right; my prediction was wrong. It always lands this way on a seasonal Reel's last day: the deadline is 13:00 and the review's push goes out after 12:07. Had the push said 13:00, a reader at 13:30 would have taken Noel for lost while it could still post at 20:00.
+- **Change:**
+  - Today's push and the owner's line name 19:00 UTC today "at the latest" for Noel, with June's 6 Jan 13:00 after it.
+  - ROUTINE's deadline rule now says this always happens on a seasonal Reel's last day, so the day before, expect "19:00 at the latest", not the 13:00 deadline. June's last day, 6 Jan, is the next and final one.
+  - OWNER_TODO's Urgent line names 19:00 today and says Noel retires after tonight's 19:07 check.
+- **Evidence:** the sweep prints Noel's last check as 2026-12-31T19:07Z and its owner's deadline as 13:00; the push went out at 12:1x (below). The 26 Dec entry records the same case for Lode ("Lode's 13:00 deadline was under an hour away, so it names Lode's last check (19:07) as 19:00 at the latest"). No code and no workflow: this changes no posting path (ROUTINE "Keep it lean").
+- **Left as is:** the 6 h margin. A secret saved at 18:59 is seen by the 19:07 run, which then has 53 minutes for the Handover (auth mode, `atlas token`, full stats, the shift `--apply`, commit and push) before Noel's 20:00 slot. 018's re-render isn't due until 1 Jan 14:00.
+- **How we'll know:** a secret by 19:00 and Noel posts at 20:00 tonight. If none comes, the 20:07 run's dry run shows Noel retired and June first, and tomorrow's push names June's 6 Jan 13:00, more than an hour away until the 6 Jan review.
+
 ## 2026-12-30 daily review (12:07 UTC): day forty-three without the token; Meta's API checks out for the handover, but a post can go up without its caption and the code wouldn't notice
 
 - **Numbers:** about 1030 h since Lull (17 Nov 14:11 UTC), the last post; 85 slots missed counting today's 14:00. No network secret and no `IG_ACCESS_TOKEN` (get_environment, every hourly run since the last review). 24 hourly triggers since the last review (29 Dec 13:07 to today's 12:07). Forms: 43 in all, the latest 29 Dec 12:14, none declined (`tools/token_asks.py`). Pushes: 24 (6-29 Dec). No owner message since 27 Dec 17:24.
