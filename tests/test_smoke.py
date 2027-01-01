@@ -1087,6 +1087,53 @@ def test_score_keeps_late_seasonal_reels_apart():
     assert "n=2" in night and night.endswith("(N, S)"), night               # and out of the slot table
 
 
+def test_score_keeps_the_first_week_back_apart():
+    """After a month or more without a post, reach is lower while the system relearns (Mosseri, Mar 2026; DIAGNOSIS
+    1 Jan), so `score` puts the first 7 days of posts after such a gap in their own group, "return", out of the format
+    medians and the slot and shape tables. A post after the 7 days scores with its format again, a short gap changes
+    nothing, and a late seasonal Reel in the window stays late-seas."""
+    import contextlib
+    import io
+    import tempfile
+    import types
+    import atlas.__main__ as m
+    saved = {n: getattr(m, n) for n in ("ROOT", "LOG", "_find", "content_entries")}
+    short = {"version": "E", "beats": ["one", "two"]}
+    posts = [dict(entry="a", kind="reel", at="2026-11-01T20:00:00+00:00", format="short-E"),
+             dict(entry="g", kind="reel", at="2026-11-04T20:00:00+00:00", format="short-E"),          # a 3-day gap
+             dict(entry="c", kind="reel", at="2026-12-10T20:00:00+00:00", format="short-E"),          # 36 days: back
+             dict(entry="d", kind="reel", at="2026-12-16T20:00:00+00:00", format="short-E"),          # day 6
+             dict(entry="s", kind="reel", at="2026-12-12T20:00:00+00:00", format="short-E", post_by="2026-12-01"),
+             dict(entry="e", kind="reel", at="2026-12-17T21:00:00+00:00", format="short-E")]          # day 7: normal
+    reach48 = {"a": 100, "g": 50, "c": 40, "d": 30, "s": 60, "e": 200}
+    hist = [dict(entry=e, kind="reel", age_h=age, reach=r, views=r, ig_reels_avg_watch_time=4000, reels_skip_rate=40)
+            for e, top in reach48.items() for age, r in ((1, 2), (48, top))]
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "content").mkdir()
+            (Path(tmp) / "content" / "stats_history.jsonl").write_text("\n".join(json.dumps(h) for h in hist) + "\n")
+            (Path(tmp) / "content" / "names.json").write_text("[]")
+            m.ROOT, m.LOG = Path(tmp), Path(tmp) / "content" / "published.json"
+            m.LOG.write_text(json.dumps(posts))
+            m._find = lambda item: None
+            m.content_entries = lambda: {e: {"name": e.upper(), "short": short} for e in reach48}
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                m.cmd_score(types.SimpleNamespace(hours=48))
+            out = out.getvalue()
+    finally:
+        for n, v in saved.items():
+            setattr(m, n, v)
+    fmt = {line.split()[0]: line.split()[2] for line in out.splitlines() if line.split()[:1] in ([k] for k in reach48)}
+    assert fmt == {"a": "short-E", "g": "short-E", "c": "return", "d": "return", "s": "late-seas", "e": "short-E"}, (fmt, out)
+    assert "short-E   n=3  reach 98" in out and "return    n=2  reach 33" in out, out   # our 2 early plays come off
+    assert "return: posted in the first 7 days after a month or more without a post" in out, out
+    two = next(line for line in out.splitlines() if line.strip().startswith("two beats"))
+    assert "20:00 n=3" in two and two.endswith("(A, G, E)"), two    # c, d and s stay out of the shape table
+    night = next(line for line in out.splitlines() if line.strip().startswith("night"))
+    assert "n=3" in night and night.endswith("(A, G, E)"), night               # and out of the slot table
+
+
 def test_dropped_caption_goes_up_as_a_comment():
     """media_publish can succeed and drop the caption (config_issue CAPTION_NOT_ATTACHED, DIAGNOSIS 30 Dec): the
     caption then goes up as a comment on our own post and the issue is returned for the post log. A normal publish
@@ -1134,6 +1181,7 @@ def test_dropped_caption_goes_up_as_a_comment():
 
 
 if __name__ == "__main__":
+    test_score_keeps_the_first_week_back_apart()
     test_dropped_caption_goes_up_as_a_comment()
     test_score_keeps_late_seasonal_reels_apart()
     test_owner_scan_never_hides_an_owner_message()

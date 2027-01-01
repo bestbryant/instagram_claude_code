@@ -922,8 +922,16 @@ def cmd_score(a):
     Reel, at least 1 share or save per 100 strangers reached."""
     import statistics
     import subprocess
+    from datetime import datetime, timedelta
     log = json.loads(LOG.read_text()) if LOG.exists() else []
     hist = [json.loads(line) for line in (ROOT / "content" / "stats_history.jsonl").read_text().splitlines() if line.strip()]
+    # after a month or more without a post, reach is lower for a while: the system has no recent data on who wants the
+    # account's Reels and has to relearn (Mosseri, Mar 2026; DIAGNOSIS 1 Jan). No source says how long, so the first
+    # RETURN_DAYS of posts after such a gap are their own group, "return", kept out of the format medians and the slot
+    # and shape tables like late-seas; their median against the formats' shows how deep the dip was.
+    RETURN_GAP, RETURN_DAYS = timedelta(days=30), timedelta(days=7)
+    times = sorted(datetime.fromisoformat(x["at"]) for x in log if x.get("at"))
+    returns = [t for prev, t in zip(times, times[1:]) if t - prev > RETURN_GAP]
     entries = content_entries()
     names = {e["id"] for e in json.loads((ROOT / "content" / "names.json").read_text())}   # name planets; the rest are places
     rows = []
@@ -963,6 +971,8 @@ def cmd_score(a):
         # format medians and the slot and shape tables (ROUTINE step 1; DIAGNOSIS 27 Dec). The posted row keeps post_by.
         if x.get("post_by") and x["at"][:10] > x["post_by"]:
             fmt = "late-seas"
+        elif any(t <= datetime.fromisoformat(x["at"]) < t + RETURN_DAYS for t in returns):
+            fmt = "return"
         row = dict(entry=x["entry"], name=entries.get(x["entry"], {}).get("name", "?"), format=fmt, age=at48["age_h"],
                    hour=int(x["at"][11:13]), kind="name" if x["entry"] in names else "place", reach=reach, reach6=(max(reach6, 0) if reach6 is not None else None), views=views, skip=skip, watch=watch, length=length,
                    likes100=(100 * likes / reach if reach > 0 else None),
@@ -988,6 +998,9 @@ def cmd_score(a):
     if any(r["format"] == "late-seas" for r in rows):
         print("  late-seas: a seasonal Reel posted after its post_by date, read against holiday traffic (confounded);"
               " kept out of the format medians and the slot and shape tables")
+    if any(r["format"] == "return" for r in rows):
+        print("  return: posted in the first 7 days after a month or more without a post, while the system relearns who"
+              " the account is for (lower reach expected); kept out of the format medians and the slot and shape tables")
     print("\nby format (Reels at least 40 h old with reach 20+; medians):")
     for fmt in sorted({r["format"] for r in rows}):
         rs = [r for r in rows if r["format"] == fmt and r["age"] >= 40 and r["reach"] >= 20]

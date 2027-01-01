@@ -72,6 +72,11 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    23 Dec reads against holiday traffic, so its 48 h read is flagged as confounded, not scored against the format
    (`python -m atlas score` lists any seasonal Reel posted after its `post_by` as format `late-seas`, outside the
    format medians and the slot and shape tables; 27 Dec).
+   The first 7 days of posts after a gap of 30+ days read low while the system relearns who the account is for
+   (Mosseri, Mar 2026; RESEARCH "Returning after a break"), so `python -m atlas score` lists them as format `return`,
+   outside the same tables (1 Jan). Make no format, shape or slot decision on them. At the first daily review after the
+   window, compare the `return` median with the pre-outage medians of its formats and log how deep the dip was; if the
+   Reels just after the window still read as low, say so and lengthen RETURN_DAYS in `cmd_score`.
    A Reel listed for re-render on every return day on which it still posts, for a reason the day can't change, is
    fixed and re-rendered then, not at the handover. Name the reason (a next stop that always lands before it or
    retires: swaps and requests only move ordinary rows later, and a seasonal row lands by its `expires`), drop the
