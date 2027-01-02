@@ -40,10 +40,14 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    is missing, check for it with get_environment (claude-code-remote; free, no approval): its `network_secrets`
    list hosts and its `environment_variable_names` list names, never values. That replaces the fresh-session
    probes, which cost about 0.17 USD each (DIAGNOSIS 2 Dec 23:15). The daily ask for the token is a call to
-   request_credential (host `graph.instagram.com`, bearer), made once a day as the **last** call of the daily
-   review. The form keeps the run open until the owner answers or the next hourly event closes it, so nothing
+   request_credential (host `graph.instagram.com`, bearer), made once a day as the **last** call of the **ask
+   run**: the first hourly run after 17:00 UTC (17:07), not the 12:07 review. Every owner message on record came
+   between 17:24 and about 23:15 UTC (18 Oct about 18:00, 19 Oct about 22:15-23:15, 4 Nov about 23:00, 27 Dec 17:24;
+   commit times and the transcript), none in the 12:10-13:07 window where the pushes (all but one, 9 Dec 14:07)
+   and, since 18 Dec, all but the two 27 Dec forms went; 17:10 UTC is waking hours from the Americas to Europe (2 Jan). The ask run does only the usual hourly
+   check, the owner's line, the push, the DIAGNOSIS push line, commit and push, then the form. The form keeps the run open until the owner answers or the next hourly event closes it, so nothing
    may come after it. A form closed unanswered is not a refusal (3 Dec 01:08 was closed by a worker restart).
-   While posting is blocked on the owner, the review also sends one PushNotification just before the form: one
+   While posting is blocked on the owner, the ask run also sends one PushNotification just before the form: one
    line under 200 characters, saying what's blocked and naming the route that works at any hour: the environment
    menu in the session title bar, Edit, Network secrets, host graph.instagram.com (6 Dec: the owner hadn't opened
    the session in three weeks, so a form alone never reached them; 7 Dec: the form closes within the hour, and a
@@ -52,7 +56,7 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    Generate token (28 Dec: the one owner reply in 41 asks was "how do i get the token"; 29 Dec: Meta's exact tab
    name, and the Unified login tab beside it makes a graph.facebook.com token that can't work here). Once a day
    only, never hourly.
-   Log its result in the review's DIAGNOSIS entry. While a seasonal Reel is queued, the review also projects the
+   Log its result in that day's review entry in DIAGNOSIS, and record the form in the next run (18:07). While a seasonal Reel is queued, the review also projects the
    outage forward with `python3 tools/outage_sweep.py` (17 Dec). It runs the `shift_queue.py --auto --as-of` dry
    run at every hourly check until the last season ends, takes about 30 s and never writes. It prints who holds the
    first slot and what needs re-rendering, flags a re-render due less than 6 h after a return, and states two days:
@@ -67,8 +71,8 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
    line name the earliest still ahead (24 Dec). If that one is under an hour away when the push goes out, they name
    that Reel's last check, as the hour before it, "at the latest", and the next Reel's deadline with it: a push is
    read hours later (7 Dec), and a deadline already past when it's read says "too late" while the Reel can still
-   be saved. That happens on every seasonal Reel's last day (its deadline is 13:00 and the review's push goes out
-   after 12:07), so the day before, expect "19:00 at the latest", not the 13:00 deadline (31 Dec). A Christmas Reel posted after
+   be saved. On every seasonal Reel's last day its deadline (13:00) has passed by the 17:07 ask run, so that day's
+   push names "19:00 UTC at the latest" (31 Dec; 2 Jan). A Christmas Reel posted after
    23 Dec reads against holiday traffic, so its 48 h read is flagged as confounded, not scored against the format
    (`python -m atlas score` lists any seasonal Reel posted after its `post_by` as format `late-seas`, outside the
    format medians and the slot and shape tables; 27 Dec).
@@ -231,14 +235,15 @@ three entries in docs/DIAGNOSIS.md, and docs/HOUSE_RULES.md before writing any p
      - compare the numbers with the targets;
      - write a dated DIAGNOSIS entry;
      - make at least one evidence-backed change (docs/RESEARCH.md, docs/PLAN.md);
-     - tell the owner the one-line result.
+     - tell the owner the one-line result (while blocked on the owner, in the 17:07 ask run with the push and
+       the form, step 1; 2 Jan).
 7. **Never idle.** Move the top unfinished item in "Now" in docs/BACKLOG.md forward. Keep a week of rendered,
    checked Reels queued at the current rate, so an outage never empties the feed. Below 3 days, writing the next
    batch comes before anything else. New batches follow room/batch8/BRIEF.md and the tools named there.
 8. **Commit and push** every changed content, output and docs file. Give a short status only when something
    posted, a request came in, a diagnosis or experiment changed something, a backlog item finished, or something
    needs the owner. Otherwise stay quiet. While something is blocked on the owner and nothing has changed, ask once
-   a day in the daily review, not every hour (DIAGNOSIS 27 Nov).
+   a day, in the 17:07 ask run, not every hour (DIAGNOSIS 27 Nov, 2 Jan).
 
 ## Keep it lean
 The weekly usage limit once took the account dark for 58 hours. Hourly runs should cost little. Run a
